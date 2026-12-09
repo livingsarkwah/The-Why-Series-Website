@@ -1,0 +1,77 @@
+import Image from 'next/image'
+import Link from 'next/link'
+import { getCategories, getFeaturedPublication, getFeaturedQuestion } from '@/lib/content'
+import { LightboxImage } from '@/components/LightboxImage'
+
+export const dynamic = 'force-dynamic'
+
+export default async function HomePage() {
+  const [categories, featuredQuestion, featuredPublication] = await Promise.all([
+    getCategories(),
+    getFeaturedQuestion(),
+    getFeaturedPublication(),
+  ])
+  const cover = featuredPublication?.cover
+
+  return (
+    <main>
+      <section className="home-hero">
+        <Image src="/images/hero-courtyard.png" alt="Sunlight crosses a quiet Islamic courtyard at dawn" fill priority sizes="100vw" />
+        <div className="hero-shade" />
+        <div className="hero-content">
+          <p className="eyebrow light">Understanding Islam, one question at a time</p>
+          <h1>EVERY QUESTION<br />DESERVES <em>AN ANSWER.</em></h1>
+          <p className="hero-intro">Exploring the questions people ask about Islam, one thoughtful publication at a time.</p>
+          <div className="button-row"><Link className="button lime" href="/explore">Explore questions</Link><Link className="button ghost" href="/explore#ask">Ask a question</Link></div>
+        </div>
+        <div className="hero-index"><span>THE WHY SERIES</span><span>01 / CURIOSITY</span></div>
+      </section>
+
+      <section className="manifesto">
+        <p className="section-number">01</p>
+        <div><p className="eyebrow">Our premise</p><h2>Curiosity is where<br /><em>understanding begins.</em></h2></div>
+        <p className="manifesto-copy">We begin with sincere questions, follow the research carefully, and publish what has been reviewed. No instant answers. No assumptions. Just accessible knowledge with the space to think.</p>
+      </section>
+
+      {featuredQuestion && (
+        <section className="featured-question">
+          <div className="featured-photo"><LightboxImage src="/images/prayer-detail.png" alt="A worshipper seated during prayer in soft window light" caption="Visual study for the prayer issue" /></div>
+          <div className="featured-copy">
+            <p className="eyebrow light">Featured question · {featuredQuestion.category?.name ?? 'Explore'}</p>
+            <h2>{featuredQuestion.title}</h2>
+            <p>{featuredQuestion.introduction}</p>
+            <Link className="text-link light" href={`/explore/${featuredQuestion.slug}`}>Follow the question <span>→</span></Link>
+          </div>
+          <p className="vertical-word" aria-hidden="true">WHY?</p>
+        </section>
+      )}
+
+      <section className="category-section">
+        <div className="section-heading"><p className="section-number">02</p><div><p className="eyebrow">Find your way in</p><h2>Nine ways to<br /><em>begin a question.</em></h2></div></div>
+        <div className="category-mosaic">
+          {categories.map((category, index) => (
+            <Link href={`/explore?category=${category.slug}`} className={`category-tile tile-${(index % 4) + 1}`} key={category.id}>
+              <span>{String(index + 1).padStart(2, '0')}</span><h3>{category.name}</h3><p>{category.description}</p>
+            </Link>
+          ))}
+        </div>
+      </section>
+
+      {featuredPublication && (
+        <section className="latest-section">
+          <div className="latest-copy"><p className="eyebrow light">Latest publication · {featuredPublication.issue_number}</p><h2>{featuredPublication.title}</h2><p>{featuredPublication.description}</p><div className="publication-data"><span>{featuredPublication.reading_time} min read</span><span>{new Date(featuredPublication.publication_date).getFullYear()}</span></div><Link className="button lime" href={`/publications/${featuredPublication.slug}`}>Read publication</Link></div>
+          <Link href={`/publications/${featuredPublication.slug}`} className="latest-cover" aria-label={`Open ${featuredPublication.title}`}>
+            {cover?.url && <Image src={cover.url} alt={cover.alt} fill sizes="(max-width: 900px) 90vw, 45vw" />}
+            <span className="cover-title">THE<br />WHY<br />SERIES</span>
+          </Link>
+        </section>
+      )}
+
+      <section className="home-ask">
+        <p className="eyebrow">Your turn</p>
+        <h2>Something you&apos;ve<br /><em>always wanted to ask?</em></h2>
+        <Link href="/explore#ask" className="circle-link">Ask a<br />question <span>↗</span></Link>
+      </section>
+    </main>
+  )
+}
