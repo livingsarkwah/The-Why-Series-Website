@@ -144,7 +144,7 @@ async function loadFeaturedQuestion(): Promise<Question | null> {
     .select('*')
     .eq('status', 'published')
     .eq('public_visibility', true)
-    .order('featured', { ascending: false })
+    .order('featured', { ascending: true })
     .order('created_at', { ascending: false })
     .limit(1)
   assertNoError(error)
