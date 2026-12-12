@@ -12,7 +12,6 @@ next-env.d.ts
 logs/
 *.log
 .claude-replay.*
-.figma/runtime/
 .tmp-*
 /.figma/design-context/
 

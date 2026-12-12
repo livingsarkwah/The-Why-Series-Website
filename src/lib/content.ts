@@ -1,72 +1,143 @@
+import { cache } from 'react'
 import { createPublicSupabaseClient } from '@/lib/supabase/server'
 import type {
   Category,
-  Media,
   PageResult,
   Publication,
-  PublicationPage,
+  PublicationContributor,
   PublicationRow,
+  PublicationSummary,
   Question,
 } from '@/lib/supabase/database.types'
 
 const pageSize = 12
+const signedUrlLifetimeSeconds = 60 * 60
+const publicationColumns =
+  'id,title,slug,subtitle,description,category_id,issue_number,publication_date,reading_time,author_or_contributor,contributors,featured,status,cover_path,pdf_path,content,created_at,updated_at'
 
 function assertNoError(error: { message: string } | null) {
   if (error) throw new Error(`Supabase content query failed: ${error.message}`)
+}
+
+async function withContentFallback<T>(
+  source: string,
+  load: () => Promise<T>,
+  fallback: T,
+): Promise<T> {
+  try {
+    return await load()
+  } catch (error) {
+    console.error(`Could not load ${source}:`, error)
+    return fallback
+  }
 }
 
 function unique(values: Array<string | null | undefined>) {
   return [...new Set(values.filter((value): value is string => Boolean(value)))]
 }
 
-async function getMediaMap(ids: string[]) {
-  const mediaById = new Map<string, Media>()
-  if (ids.length === 0) return mediaById
+async function getSignedStorageUrls(paths: string[]) {
+  const uniquePaths = unique(paths)
+  const urlsByPath = new Map<string, string>()
+  if (uniquePaths.length === 0) return urlsByPath
 
-  const supabase = createPublicSupabaseClient()
-  const { data, error } = await supabase.from('media').select('*').in('id', ids)
-  assertNoError(error)
-
-  for (const media of data ?? []) {
-    const url = supabase.storage
-      .from('content-media')
-      .getPublicUrl(media.storage_path).data.publicUrl
-    mediaById.set(media.id, { ...media, url })
+  let data
+  try {
+    const result = await createPublicSupabaseClient()
+      .storage.from('publication-files')
+      .createSignedUrls(uniquePaths, signedUrlLifetimeSeconds)
+    if (result.error) {
+      console.error('Could not create signed publication file URLs:', result.error.message)
+      return urlsByPath
+    }
+    data = result.data
+  } catch (error) {
+    console.error('Could not create signed publication file URLs:', error)
+    return urlsByPath
   }
-  return mediaById
+
+  for (const [index, result] of data.entries()) {
+    if (result.path && result.signedUrl) {
+      urlsByPath.set(result.path, result.signedUrl)
+    } else {
+      console.error('Could not create a signed publication file URL:', result.error)
+      const requestedPath = uniquePaths[index]
+      if (requestedPath && result.signedUrl) urlsByPath.set(requestedPath, result.signedUrl)
+    }
+  }
+  return urlsByPath
 }
 
 async function getCategoryMap(ids: string[]) {
   const categoriesById = new Map<string, Category>()
   if (ids.length === 0) return categoriesById
 
-  const supabase = createPublicSupabaseClient()
-  const { data, error } = await supabase.from('categories').select('*').in('id', ids)
-  assertNoError(error)
-  const categories = data ?? []
-  const imagesById = await getMediaMap(unique(categories.map((category) => category.image_media_id)))
-  for (const category of categories) {
-    categoriesById.set(category.id, {
-      ...category,
-      image: category.image_media_id ? imagesById.get(category.image_media_id) ?? null : null,
-    })
+  try {
+    const supabase = createPublicSupabaseClient()
+    const { data, error } = await supabase.from('categories').select('*').in('id', ids)
+    assertNoError(error)
+    for (const category of data ?? []) categoriesById.set(category.id, category)
+  } catch (error) {
+    console.error('Could not load publication categories:', error)
   }
   return categoriesById
 }
 
-export async function getCategories() {
+async function addPublicationUrls(
+  rows: PublicationRow[],
+  includePDF = false,
+): Promise<Publication[]> {
+  const [categoriesById, coverUrls] = await Promise.all([
+    getCategoryMap(unique(rows.map((item) => item.category_id))),
+    getSignedStorageUrls(rows.map((row) => row.cover_path)),
+  ])
+
+  return Promise.all(
+    rows.map(async (row) => {
+      return {
+        ...row,
+        category: categoriesById.get(row.category_id) ?? null,
+        coverUrl: coverUrls.get(row.cover_path) ?? null,
+        pdfUrl:
+          includePDF && row.pdf_path
+            ? `/publications/${encodeURIComponent(row.slug)}/download`
+            : null,
+        publicationContributors: parseContributors(row.contributors),
+        references: [],
+        relatedPublications: [],
+      }
+    }),
+  )
+}
+
+function parseContributors(value: PublicationRow['contributors']): PublicationContributor[] {
+  if (!Array.isArray(value)) return []
+
+  return value.flatMap((item) => {
+    if (!item || typeof item !== 'object' || Array.isArray(item)) return []
+    const name = item.name
+    const role = item.role
+    if (typeof name !== 'string' || !name.trim()) return []
+    return [{ name: name.trim(), role: typeof role === 'string' ? role : null }]
+  })
+}
+
+async function loadCategories(): Promise<Category[]> {
   const supabase = createPublicSupabaseClient()
   const { data, error } = await supabase
     .from('categories')
     .select('*')
     .eq('active', true)
     .order('display_order')
-    .order('name')
   assertNoError(error)
   return data ?? []
 }
 
-export async function getFeaturedQuestion(): Promise<Question | null> {
+export function getCategories(): Promise<Category[]> {
+  return withContentFallback('categories', loadCategories, [])
+}
+
+async function loadFeaturedQuestion(): Promise<Question | null> {
   const supabase = createPublicSupabaseClient()
   const { data, error } = await supabase
     .from('questions')
@@ -77,30 +148,34 @@ export async function getFeaturedQuestion(): Promise<Question | null> {
     .order('created_at', { ascending: false })
     .limit(1)
   assertNoError(error)
-
   const question = data?.[0]
   if (!question) return null
 
-  const [categoriesById, publications] = await Promise.all([
+  const [categoriesById, relatedPublication] = await Promise.all([
     getCategoryMap([question.category_id]),
     question.related_publication_id
       ? supabase
           .from('publications')
           .select('title,slug,description')
           .eq('id', question.related_publication_id)
+          .eq('status', 'published')
           .maybeSingle()
       : Promise.resolve({ data: null, error: null }),
   ])
-  assertNoError(publications.error)
+  assertNoError(relatedPublication.error)
 
   return {
     ...question,
     category: categoriesById.get(question.category_id) ?? null,
-    relatedPublication: publications.data,
+    relatedPublication: relatedPublication.data,
   }
 }
 
-export async function getQuestionPage({
+export function getFeaturedQuestion(): Promise<Question | null> {
+  return withContentFallback('featured question', loadFeaturedQuestion, null)
+}
+
+async function loadQuestionPage({
   page = 1,
   categorySlug,
   query,
@@ -126,6 +201,7 @@ export async function getQuestionPage({
       .from('categories')
       .select('id')
       .eq('slug', categorySlug)
+      .eq('active', true)
       .maybeSingle()
     assertNoError(error)
     if (!category) {
@@ -139,25 +215,27 @@ export async function getQuestionPage({
 
   const { data, error, count } = await request.range(from, to)
   assertNoError(error)
-
   const rows = data ?? []
+  const publicationIds = unique(rows.map((item) => item.related_publication_id))
   const [categoriesById, publicationsResult] = await Promise.all([
     getCategoryMap(unique(rows.map((item) => item.category_id))),
-    unique(rows.map((item) => item.related_publication_id)).length
+    publicationIds.length
       ? supabase
           .from('publications')
           .select('id,title,slug,description')
-          .in('id', unique(rows.map((item) => item.related_publication_id)))
+          .in('id', publicationIds)
+          .eq('status', 'published')
       : Promise.resolve({ data: [], error: null }),
   ])
   assertNoError(publicationsResult.error)
+
   const publicationsById = new Map(
     (publicationsResult.data ?? []).map((item) => [item.id, item]),
   )
   const total = count ?? 0
   const totalPages = Math.ceil(total / pageSize)
   if (safePage > Math.max(1, totalPages)) {
-    return getQuestionPage({ page: Math.max(1, totalPages), categorySlug, query })
+    return loadQuestionPage({ page: Math.max(1, totalPages), categorySlug, query })
   }
 
   return {
@@ -175,7 +253,22 @@ export async function getQuestionPage({
   }
 }
 
-export async function getQuestion(slug: string): Promise<Question | null> {
+export function getQuestionPage(options: {
+  page?: number
+  categorySlug?: string
+  query?: string
+} = {}): Promise<PageResult<Question>> {
+  const page = Math.max(1, Math.floor(options.page ?? 1))
+  return withContentFallback('questions', () => loadQuestionPage(options), {
+    items: [],
+    page,
+    pageSize,
+    total: 0,
+    totalPages: 0,
+  })
+}
+
+async function loadQuestion(slug: string): Promise<Question | null> {
   const supabase = createPublicSupabaseClient()
   const { data, error } = await supabase
     .from('questions')
@@ -194,6 +287,7 @@ export async function getQuestion(slug: string): Promise<Question | null> {
           .from('publications')
           .select('title,slug,description')
           .eq('id', data.related_publication_id)
+          .eq('status', 'published')
           .maybeSingle()
       : Promise.resolve({ data: null, error: null }),
   ])
@@ -206,10 +300,11 @@ export async function getQuestion(slug: string): Promise<Question | null> {
   }
 }
 
-export async function getRelatedQuestions(
-  categoryId: string | null,
-  excludedId: string,
-) {
+export const getQuestion = cache((slug: string): Promise<Question | null> =>
+  withContentFallback(`question "${slug}"`, () => loadQuestion(slug), null),
+)
+
+async function loadRelatedQuestions(categoryId: string | null, excludedId: string) {
   if (!categoryId) return []
 
   const supabase = createPublicSupabaseClient()
@@ -234,37 +329,55 @@ export async function getRelatedQuestions(
   }))
 }
 
-export async function getFeaturedPublication(): Promise<Publication | null> {
+export function getRelatedQuestions(categoryId: string | null, excludedId: string) {
+  return withContentFallback(
+    'related questions',
+    () => loadRelatedQuestions(categoryId, excludedId),
+    [],
+  )
+}
+
+async function loadFeaturedPublication(): Promise<Publication | null> {
   const supabase = createPublicSupabaseClient()
   const { data, error } = await supabase
     .from('publications')
-    .select('*')
+    .select(publicationColumns)
     .eq('status', 'published')
     .order('featured', { ascending: false })
     .order('publication_date', { ascending: false })
     .limit(1)
   assertNoError(error)
-
-  const publication = data?.[0]
-  if (!publication) return null
-  const [categoriesById, mediaById] = await Promise.all([
-    getCategoryMap([publication.category_id]),
-    getMediaMap(unique([publication.cover_media_id])),
-  ])
-  return {
-    ...publication,
-    category: categoriesById.get(publication.category_id) ?? null,
-    cover: publication.cover_media_id
-      ? mediaById.get(publication.cover_media_id) ?? null
-      : null,
-    pdf: null,
-    pages: [],
-    contributors: [],
-    references: [],
-  }
+  const row = data?.[0]
+  if (!row) return null
+  return (await addPublicationUrls([row]))[0] ?? null
 }
 
-export async function getPublicationPage({
+export function getFeaturedPublication(): Promise<Publication | null> {
+  return withContentFallback('featured publication', loadFeaturedPublication, null)
+}
+
+async function loadRecentPublications(limit = 3): Promise<Publication[]> {
+  const safeLimit = Math.min(12, Math.max(1, Math.floor(limit)))
+  const supabase = createPublicSupabaseClient()
+  const { data, error } = await supabase
+    .from('publications')
+    .select(publicationColumns)
+    .eq('status', 'published')
+    .order('publication_date', { ascending: false })
+    .limit(safeLimit)
+  assertNoError(error)
+  return addPublicationUrls(data ?? [])
+}
+
+export function getRecentPublications(limit = 3): Promise<Publication[]> {
+  return withContentFallback(
+    'recent publications',
+    () => loadRecentPublications(limit),
+    [],
+  )
+}
+
+async function loadPublicationPage({
   page = 1,
   categorySlug,
   query,
@@ -279,7 +392,7 @@ export async function getPublicationPage({
   const to = from + pageSize - 1
   let request = supabase
     .from('publications')
-    .select('*', { count: 'exact' })
+    .select(publicationColumns, { count: 'exact' })
     .eq('status', 'published')
     .order('featured', { ascending: false })
     .order('publication_date', { ascending: false })
@@ -289,6 +402,7 @@ export async function getPublicationPage({
       .from('categories')
       .select('id')
       .eq('slug', categorySlug)
+      .eq('active', true)
       .maybeSingle()
     assertNoError(error)
     if (!category) {
@@ -303,26 +417,14 @@ export async function getPublicationPage({
   const { data, error, count } = await request.range(from, to)
   assertNoError(error)
   const rows = data ?? []
-  const [categoriesById, mediaById] = await Promise.all([
-    getCategoryMap(unique(rows.map((item) => item.category_id))),
-    getMediaMap(unique(rows.map((item) => item.cover_media_id))),
-  ])
   const total = count ?? 0
   const totalPages = Math.ceil(total / pageSize)
   if (safePage > Math.max(1, totalPages)) {
-    return getPublicationPage({ page: Math.max(1, totalPages), categorySlug, query })
+    return loadPublicationPage({ page: Math.max(1, totalPages), categorySlug, query })
   }
 
   return {
-    items: rows.map((item) => ({
-      ...item,
-      category: categoriesById.get(item.category_id) ?? null,
-      cover: item.cover_media_id ? mediaById.get(item.cover_media_id) ?? null : null,
-      pdf: null,
-      pages: [],
-      contributors: [],
-      references: [],
-    })),
+    items: await addPublicationUrls(rows),
     page: safePage,
     pageSize,
     total,
@@ -330,66 +432,83 @@ export async function getPublicationPage({
   }
 }
 
-export async function getPublication(slug: string): Promise<Publication | null> {
+export function getPublicationPage(options: {
+  page?: number
+  categorySlug?: string
+  query?: string
+} = {}): Promise<PageResult<Publication>> {
+  const page = Math.max(1, Math.floor(options.page ?? 1))
+  return withContentFallback('publications', () => loadPublicationPage(options), {
+    items: [],
+    page,
+    pageSize,
+    total: 0,
+    totalPages: 0,
+  })
+}
+
+async function loadPublication(slug: string): Promise<Publication | null> {
   const supabase = createPublicSupabaseClient()
   const { data, error } = await supabase
     .from('publications')
-    .select('*')
+    .select(publicationColumns)
     .eq('slug', slug)
     .eq('status', 'published')
     .maybeSingle()
   assertNoError(error)
   if (!data) return null
 
-  const [categoriesById, mediaById, pageRows, contributorRows, referenceRows] = await Promise.all([
-    getCategoryMap([data.category_id]),
-    getMediaMap(unique([data.cover_media_id, data.pdf_media_id])),
-    supabase
-      .from('publication_pages')
-      .select('*')
-      .eq('publication_id', data.id)
-      .order('display_order'),
-    supabase
-      .from('publication_contributors')
-      .select('*')
-      .eq('publication_id', data.id)
-      .order('display_order'),
+  const [basePublication, referenceResult, relationResult] = await Promise.all([
+    addPublicationUrls([data]),
     supabase
       .from('publication_references')
       .select('*')
       .eq('publication_id', data.id)
       .order('created_at'),
+    supabase
+      .from('publication_related_publications')
+      .select('related_publication_id,display_order')
+      .eq('publication_id', data.id)
+      .order('display_order'),
   ])
-  assertNoError(pageRows.error)
-  assertNoError(contributorRows.error)
-  assertNoError(referenceRows.error)
+  assertNoError(referenceResult.error)
+  assertNoError(relationResult.error)
 
-  const pages = pageRows.data ?? []
-  const pageMedia = await getMediaMap(pages.map((item) => item.media_id))
-  const pageData: PublicationPage[] = pages.map((item) => ({
-    ...item,
-    image: pageMedia.get(item.media_id) ?? null,
-  }))
+  const relationRows = relationResult.data ?? []
+  const relatedIds = unique(relationRows.map((item) => item.related_publication_id))
+  let relatedById = new Map<string, PublicationSummary>()
+  if (relatedIds.length) {
+    const { data: relatedRows, error: relatedError } = await supabase
+      .from('publications')
+      .select('id,title,slug,description,issue_number,publication_date,reading_time,cover_path')
+      .in('id', relatedIds)
+      .eq('status', 'published')
+    assertNoError(relatedError)
 
+    const coverUrls = await getSignedStorageUrls(
+      (relatedRows ?? []).map((item) => item.cover_path),
+    )
+    const related = (relatedRows ?? []).map((item) => ({
+      ...item,
+      coverUrl: coverUrls.get(item.cover_path) ?? null,
+    }))
+    relatedById = new Map(related.map((item) => [item.id, item]))
+  }
+
+  const publication = basePublication[0]
+  if (!publication) return null
   return {
-    ...data,
-    category: categoriesById.get(data.category_id) ?? null,
-    cover: data.cover_media_id ? mediaById.get(data.cover_media_id) ?? null : null,
-    pdf: data.pdf_media_id ? mediaById.get(data.pdf_media_id) ?? null : null,
-    pages: pageData,
-    contributors: contributorRows.data ?? [],
-    references: referenceRows.data ?? [],
+    ...publication,
+    pdfUrl: data.pdf_path
+      ? `/publications/${encodeURIComponent(data.slug)}/download`
+      : null,
+    references: referenceResult.data ?? [],
+    relatedPublications: relationRows
+      .map((item) => relatedById.get(item.related_publication_id))
+      .filter((item): item is PublicationSummary => Boolean(item)),
   }
 }
 
-export async function getPublicationById(id: string): Promise<PublicationRow | null> {
-  const supabase = createPublicSupabaseClient()
-  const { data, error } = await supabase
-    .from('publications')
-    .select('*')
-    .eq('id', id)
-    .eq('status', 'published')
-    .maybeSingle()
-  assertNoError(error)
-  return data
-}
+export const getPublication = cache((slug: string): Promise<Publication | null> =>
+  withContentFallback(`publication "${slug}"`, () => loadPublication(slug), null),
+)

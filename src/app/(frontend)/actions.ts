@@ -33,7 +33,7 @@ export async function submitQuestion(_: FormState, formData: FormData): Promise<
 
   const errors: Record<string, string> = {}
   if (question.length < 10) errors.question = 'Please enter a complete question.'
-  if (question.length > 500) errors.question = 'Keep your question under 500 characters.'
+  if (question.length > 1200) errors.question = 'Keep your question under 1,200 characters.'
   if (context.length > 2000) errors.context = 'Keep your context under 2,000 characters.'
   if (name.length > 120) errors.name = 'Keep your name under 120 characters.'
   if (email.length > 200) errors.email = 'Keep your email under 200 characters.'
@@ -85,4 +85,29 @@ export async function submitContact(_: FormState, formData: FormData): Promise<F
     return initialError('We could not send your message. Please try again.')
   }
   return { status: 'success', message: 'Thank you. Your message has been sent to the editorial team.' }
+}
+
+export async function subscribeNewsletter(
+  _: FormState,
+  formData: FormData,
+): Promise<FormState> {
+  const email = value(formData, 'newsletter-email').toLowerCase()
+  const website = value(formData, 'newsletter-website')
+  if (website) return { status: 'success', message: 'Thanks for signing up.' }
+
+  if (email.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+    return initialError('Enter a valid email address.')
+  }
+
+  const supabase = createPublicSupabaseClient()
+  const { error } = await supabase.from('newsletter_subscribers').insert({ email })
+  if (error?.code === '23505') {
+    return { status: 'success', message: 'This email is already subscribed.' }
+  }
+  if (error) {
+    console.error('Newsletter subscription failed:', error.message)
+    return initialError('We could not save your subscription. Please try again.')
+  }
+
+  return { status: 'success', message: 'You are subscribed to editorial updates.' }
 }

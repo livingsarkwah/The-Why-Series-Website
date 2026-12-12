@@ -1,11 +1,11 @@
 'use client'
 
-import Image from 'next/image'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { useEffect, useState } from 'react'
 import type { FormEvent } from 'react'
 import { ArchivePagination } from '@/components/ArchivePagination'
+import { SignedPublicationImage } from '@/components/SignedPublicationImage'
 import type { Category, PageResult, Publication } from '@/lib/supabase/database.types'
 
 export function PublicationsArchive({
@@ -51,7 +51,11 @@ export function PublicationsArchive({
         {result.items.map((item, index) => (
           <article className={index === 0 ? 'publication-card feature' : 'publication-card'} key={item.id}>
             <Link href={`/publications/${item.slug}`} className="cover-wrap">
-              {item.cover?.url && <Image src={item.cover.url} alt={item.cover.alt} fill unoptimized sizes="(max-width: 900px) 90vw, 45vw" />}
+              <SignedPublicationImage
+                src={item.coverUrl}
+                alt={`${item.title} cover`}
+                sizes="(max-width: 900px) 90vw, 45vw"
+              />
               <span className="issue-badge">{item.issue_number}</span>
             </Link>
             <div className="publication-copy"><p className="eyebrow light">{item.category?.name ?? ''} · {item.reading_time} min</p><h2>{item.title}</h2><p>{item.description}</p><Link className="text-link light" href={`/publications/${item.slug}`}>Open publication <span>→</span></Link></div>

@@ -3,6 +3,8 @@
 import { revalidatePath } from 'next/cache'
 import { redirect } from 'next/navigation'
 import { createServerSupabaseClient } from '@/lib/supabase/server'
+import type { Json } from '@/lib/supabase/database.types'
+import { isPublicationContentBlock } from '@/lib/publication-content'
 
 export type LoginState = { error?: string }
 
@@ -18,12 +20,19 @@ const questionSubmissionStatuses = [
 ] as const
 const contactStatuses = ['new', 'read', 'replied', 'archived'] as const
 const referenceTypes = ['book', 'journal', 'website', 'manuscript', 'other'] as const
+const uuidPattern = /^[\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12}$/i
+const maxUploadBytes = 24 * 1024 * 1024
+
+function invalid(code: string): never {
+  redirect(`/editor?error=${encodeURIComponent(code)}`)
+}
 
 function text(formData: FormData, key: string, maxLength: number) {
   const raw = formData.get(key)
-  if (typeof raw !== 'string') return ''
+  if (raw === null) return ''
+  if (typeof raw !== 'string') invalid('invalid-field')
   const value = raw.trim()
-  if (value.length > maxLength) redirect('/editor?error=field-too-long')
+  if (value.length > maxLength) invalid('field-too-long')
   return value
 }
 
@@ -36,11 +45,24 @@ function slugify(value: string) {
     .replace(/^-|-$/g, '')
 }
 
-function isOneOf<T extends readonly string[]>(
-  value: string,
-  options: T,
-): value is T[number] {
+function isOneOf<T extends readonly string[]>(value: string, options: T): value is T[number] {
   return options.some((option) => option === value)
+}
+
+function uuid(formData: FormData, key: string): string
+function uuid(formData: FormData, key: string, optional: true): string | null
+function uuid(formData: FormData, key: string, optional = false): string | null {
+  const value = text(formData, key, 36)
+  if (!value && optional) return null
+  if (!uuidPattern.test(value)) invalid('invalid-id')
+  return value
+}
+
+function checked(formData: FormData, key: string) {
+  const value = formData.get(key)
+  if (value === null) return false
+  if (value !== 'on') invalid('invalid-field')
+  return true
 }
 
 function fail(action: string, message: string): never {
@@ -48,18 +70,18 @@ function fail(action: string, message: string): never {
   redirect('/editor?error=save-failed')
 }
 
-function finish(action: string) {
-  revalidatePath('/editor')
-  revalidatePath('/')
-  revalidatePath('/explore')
-  revalidatePath('/publications')
+function finish(action: string, paths: string[] = []) {
+  for (const path of ['/editor', '/', '/explore', '/publications']) {
+    revalidatePath(path)
+  }
+  for (const path of paths) revalidatePath(path)
   redirect(`/editor?notice=${encodeURIComponent(action)}`)
 }
 
 async function requireEditor() {
   const supabase = await createServerSupabaseClient()
   const { data, error } = await supabase.auth.getClaims()
-  if (error || !data.claims) redirect('/editor/login')
+  if (error || !data?.claims?.sub) redirect('/editor/login')
 
   const { data: isEditor, error: roleError } = await supabase.rpc('is_editor')
   if (roleError) throw new Error(`Could not verify editorial access: ${roleError.message}`)
@@ -67,20 +89,131 @@ async function requireEditor() {
   return supabase
 }
 
-export async function signInEditor(
-  _: LoginState,
-  formData: FormData,
-): Promise<LoginState> {
-  const email = String(formData.get('email') ?? '').trim()
-  const password = String(formData.get('password') ?? '')
-  if (!email || !password || email.length > 200 || password.length > 1024) {
+function isJson(value: unknown, depth = 0): value is Json {
+  if (depth > 32) return false
+  if (value === null || typeof value === 'string' || typeof value === 'boolean') {
+    return true
+  }
+  if (typeof value === 'number') return Number.isFinite(value)
+  if (Array.isArray(value)) return value.every((item) => isJson(item, depth + 1))
+  if (typeof value === 'object') {
+    return Object.values(value).every((item) => isJson(item, depth + 1))
+  }
+  return false
+}
+
+function parseJsonArray(raw: string, errorCode: string): Json[] {
+  let parsed: unknown
+  try {
+    parsed = JSON.parse(raw || '[]')
+  } catch {
+    invalid(errorCode)
+  }
+  if (!Array.isArray(parsed) || !parsed.every((item) => isJson(item))) {
+    invalid(errorCode)
+  }
+  return parsed
+}
+
+function parseContent(raw: string): Json[] {
+  const content = parseJsonArray(raw, 'invalid-content')
+  if (!content.every(isPublicationContentBlock)) invalid('invalid-content')
+  return content
+}
+
+function parseContributors(raw: string): Json[] {
+  const contributors = parseJsonArray(raw, 'invalid-contributors')
+  if (
+    !contributors.every(
+      (item) =>
+        typeof item === 'object' &&
+        item !== null &&
+        !Array.isArray(item) &&
+        typeof item.name === 'string' &&
+        item.name.trim().length > 0 &&
+        item.name.trim().length <= 240 &&
+        (item.role === undefined ||
+          item.role === null ||
+          (typeof item.role === 'string' && item.role.length <= 120)),
+    )
+  ) {
+    invalid('invalid-contributors')
+  }
+  return contributors
+}
+
+function getUpload(formData: FormData, key: string, kind: 'image' | 'pdf') {
+  const entry = formData.get(key)
+  if (entry === null) return null
+  if (!(entry instanceof File)) invalid('invalid-file')
+  if (entry.size === 0) return null
+  if (entry.size > maxUploadBytes) invalid('file-too-large')
+
+  const allowedTypes =
+    kind === 'image'
+      ? new Set(['image/jpeg', 'image/png', 'image/webp'])
+      : new Set(['application/pdf'])
+  if (!allowedTypes.has(entry.type)) invalid('invalid-file')
+  return entry
+}
+
+function safeFilename(filename: string) {
+  const basename = filename.split(/[\\/]/).pop() ?? ''
+  return (
+    basename
+      .replace(/[^A-Za-z0-9._-]/g, '-')
+      .replace(/-+/g, '-')
+      .slice(-120) || 'file'
+  )
+}
+
+async function uploadPublicationFile(
+  supabase: Awaited<ReturnType<typeof createServerSupabaseClient>>,
+  file: File,
+) {
+  const path = `cms/${crypto.randomUUID()}-${safeFilename(file.name)}`
+  const { error } = await supabase.storage
+    .from('publication-files')
+    .upload(path, file, { contentType: file.type, upsert: false })
+  if (error) fail('Uploading publication file', error.message)
+  return path
+}
+
+async function removeUploadedFiles(
+  supabase: Awaited<ReturnType<typeof createServerSupabaseClient>>,
+  paths: string[],
+) {
+  if (!paths.length) return
+  const { error } = await supabase.storage.from('publication-files').remove(paths)
+  if (error) {
+    console.error('Could not clean up unlinked publication files:', error.message)
+  }
+}
+
+function validDate(value: string) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false
+  const parsed = new Date(`${value}T00:00:00.000Z`)
+  return !Number.isNaN(parsed.valueOf()) && parsed.toISOString().slice(0, 10) === value
+}
+
+export async function signInEditor(_: LoginState, formData: FormData): Promise<LoginState> {
+  const emailEntry = formData.get('email')
+  const passwordEntry = formData.get('password')
+  if (
+    typeof emailEntry !== 'string' ||
+    typeof passwordEntry !== 'string' ||
+    !emailEntry.trim() ||
+    !passwordEntry ||
+    emailEntry.length > 200 ||
+    passwordEntry.length > 1024
+  ) {
     return { error: 'Enter valid sign-in details.' }
   }
 
   const supabase = await createServerSupabaseClient()
   const { error: signInError } = await supabase.auth.signInWithPassword({
-    email,
-    password,
+    email: emailEntry.trim(),
+    password: passwordEntry,
   })
 
   if (signInError) {
@@ -108,43 +241,63 @@ export async function signOutEditor() {
 
 export async function saveCategory(formData: FormData) {
   const supabase = await requireEditor()
-  const id = text(formData, 'id', 128)
+  const id = uuid(formData, 'id', true)
   const name = text(formData, 'name', 120)
   const slug = slugify(text(formData, 'slug', 160) || name)
   const description = text(formData, 'description', 1000)
-  const imageMediaId = text(formData, 'image_media_id', 128) || null
-  const orderValue = Number(text(formData, 'display_order', 8) || '0')
-  if (!name || !slug || !Number.isSafeInteger(orderValue)) {
-    redirect('/editor?error=invalid-category')
+  const displayOrder = Number(text(formData, 'display_order', 8) || '0')
+  if (!name || !slug || !description || !Number.isSafeInteger(displayOrder) || displayOrder < 0) {
+    invalid('invalid-category')
+  }
+
+  if (id) {
+    const { data, error } = await supabase
+      .from('categories')
+      .select('slug')
+      .eq('id', id)
+      .maybeSingle()
+    if (error) fail('Loading category', error.message)
+    if (!data) invalid('category-not-found')
   }
 
   const values = {
     name,
     slug,
     description,
-    display_order: orderValue,
-    active: formData.get('active') === 'on',
-    image_media_id: imageMediaId,
+    display_order: displayOrder,
+    active: checked(formData, 'active'),
   }
   const result = id
     ? await supabase.from('categories').update(values).eq('id', id).select('id').maybeSingle()
     : await supabase.from('categories').insert(values).select('id').maybeSingle()
   if (result.error) fail('Saving category', result.error.message)
-  if (!result.data) fail('Saving category', 'No matching record was updated')
+  if (!result.data) fail('Saving category', 'No category was saved')
   finish('category-saved')
 }
 
 export async function saveQuestion(formData: FormData) {
   const supabase = await requireEditor()
-  const id = text(formData, 'id', 128)
+  const id = uuid(formData, 'id', true)
   const title = text(formData, 'title', 240)
   const slug = slugify(text(formData, 'slug', 200) || title)
   const introduction = text(formData, 'introduction', 4000)
-  const categoryId = text(formData, 'category_id', 128)
+  const categoryId = uuid(formData, 'category_id')
   const status = text(formData, 'status', 20)
-  const relatedPublicationId = text(formData, 'related_publication_id', 128) || null
-  if (!title || !slug || !introduction || !categoryId || !isOneOf(status, questionStatuses)) {
-    redirect('/editor?error=invalid-question')
+  const relatedPublicationId = uuid(formData, 'related_publication_id', true)
+  if (!title || !slug || !introduction || !isOneOf(status, questionStatuses)) {
+    invalid('invalid-question')
+  }
+
+  let previousSlug: string | null = null
+  if (id) {
+    const { data, error } = await supabase
+      .from('questions')
+      .select('slug')
+      .eq('id', id)
+      .maybeSingle()
+    if (error) fail('Loading question', error.message)
+    if (!data) invalid('question-not-found')
+    previousSlug = data.slug
   }
 
   const values = {
@@ -153,222 +306,111 @@ export async function saveQuestion(formData: FormData) {
     introduction,
     category_id: categoryId,
     status,
-    public_visibility: formData.get('public_visibility') === 'on',
-    featured: formData.get('featured') === 'on',
+    public_visibility: checked(formData, 'public_visibility'),
+    featured: checked(formData, 'featured'),
     related_publication_id: relatedPublicationId,
   }
   const result = id
     ? await supabase.from('questions').update(values).eq('id', id).select('id').maybeSingle()
     : await supabase.from('questions').insert(values).select('id').maybeSingle()
   if (result.error) fail('Saving question', result.error.message)
-  if (!result.data) fail('Saving question', 'No matching record was updated')
-  finish('question-saved')
+  if (!result.data) fail('Saving question', 'No question was saved')
+  finish('question-saved', [
+    ...(previousSlug ? [`/explore/${previousSlug}`] : []),
+    `/explore/${slug}`,
+  ])
 }
 
-export async function savePublication(formData: FormData) {
+export async function convertQuestionSubmission(formData: FormData) {
   const supabase = await requireEditor()
-  const id = text(formData, 'id', 128)
-  const title = text(formData, 'title', 240)
-  const slug = slugify(text(formData, 'slug', 200) || title)
-  const subtitle = text(formData, 'subtitle', 300)
-  const description = text(formData, 'description', 4000)
-  const categoryId = text(formData, 'category_id', 128)
-  const issueNumber = text(formData, 'issue_number', 80)
-  const publicationDate = text(formData, 'publication_date', 10)
-  const readingTime = Number(text(formData, 'reading_time', 5))
-  const status = text(formData, 'status', 20)
-  const coverMediaId = text(formData, 'cover_media_id', 128) || null
-  const pdfMediaId = text(formData, 'pdf_media_id', 128) || null
-  const validDate = /^\d{4}-\d{2}-\d{2}$/.test(publicationDate)
-  if (
-    !title ||
-    !slug ||
-    !description ||
-    !categoryId ||
-    !issueNumber ||
-    !validDate ||
-    !Number.isSafeInteger(readingTime) ||
-    readingTime < 1 ||
-    !isOneOf(status, publicationStatuses) ||
-    (status === 'published' && !coverMediaId)
-  ) {
-    redirect('/editor?error=invalid-publication')
-  }
+  const submissionId = uuid(formData, 'submission_id')
+  const categoryId = uuid(formData, 'category_id')
+  const { data: submission, error: submissionError } = await supabase
+    .from('question_submissions')
+    .select('id,question,status')
+    .eq('id', submissionId)
+    .maybeSingle()
+  if (submissionError) fail('Loading question submission', submissionError.message)
+  if (!submission) invalid('submission-not-found')
 
-  const values = {
-    title,
-    slug,
-    subtitle: subtitle || null,
-    description,
-    category_id: categoryId,
-    issue_number: issueNumber,
-    publication_date: publicationDate,
-    reading_time: readingTime,
-    status,
-    featured: formData.get('featured') === 'on',
-    cover_media_id: coverMediaId,
-    pdf_media_id: pdfMediaId,
-  }
-  const result = id
-    ? await supabase.from('publications').update(values).eq('id', id).select('id').maybeSingle()
-    : await supabase.from('publications').insert(values).select('id').maybeSingle()
-  if (result.error) fail('Saving publication', result.error.message)
-  if (!result.data) fail('Saving publication', 'No matching record was updated')
-  finish('publication-saved')
-}
-
-export async function uploadMedia(formData: FormData) {
-  const supabase = await requireEditor()
-  const file = formData.get('file')
-  const alt = text(formData, 'alt', 500)
-  const allowedTypes = new Set(['image/jpeg', 'image/png', 'image/webp', 'application/pdf'])
-  if (!(file instanceof File) || file.size === 0 || !allowedTypes.has(file.type)) {
-    redirect('/editor?error=invalid-file')
-  }
-  if (file.size > 25 * 1024 * 1024) redirect('/editor?error=file-too-large')
-
-  const fileName = file.name.replace(/[^A-Za-z0-9._-]/g, '-').replace(/-+/g, '-')
-  const storagePath = `${crypto.randomUUID()}/${fileName}`
-  const { error: uploadError } = await supabase.storage
-    .from('content-media')
-    .upload(storagePath, file, { contentType: file.type, upsert: false })
-  if (uploadError) fail('Uploading media', uploadError.message)
-
-  const { error: mediaError } = await supabase.from('media').insert({
-    storage_path: storagePath,
-    file_name: fileName,
-    content_type: file.type,
-    alt,
-  })
-  if (mediaError) {
-    const { error: cleanupError } = await supabase.storage
-      .from('content-media')
-      .remove([storagePath])
-    if (cleanupError) {
-      console.error('Failed to clean up an unregistered media upload:', cleanupError.message)
+  const { data: existingQuestion, error: existingError } = await supabase
+    .from('questions')
+    .select('id,slug')
+    .eq('origin_submission_id', submissionId)
+    .maybeSingle()
+  if (existingError) fail('Checking converted question', existingError.message)
+  if (existingQuestion) {
+    if (submission.status !== 'converted') {
+      const { error } = await supabase
+        .from('question_submissions')
+        .update({ status: 'converted' })
+        .eq('id', submissionId)
+      if (error) fail('Updating question submission', error.message)
     }
-    fail('Registering media', mediaError.message)
-  }
-  finish('media-uploaded')
-}
-
-export async function addPublicationPage(formData: FormData) {
-  const supabase = await requireEditor()
-  const publicationId = text(formData, 'publication_id', 128)
-  const mediaId = text(formData, 'media_id', 128)
-  const alt = text(formData, 'alt', 500)
-  const caption = text(formData, 'caption', 1000)
-  const contentsLabel = text(formData, 'contents_label', 160)
-  const displayOrder = Number(text(formData, 'display_order', 8))
-  if (!publicationId || !mediaId || !alt || !Number.isSafeInteger(displayOrder) || displayOrder < 0) {
-    redirect('/editor?error=invalid-page')
+    finish('submission-converted', [`/explore/${existingQuestion.slug}`])
   }
 
-  const { error } = await supabase.from('publication_pages').insert({
-    publication_id: publicationId,
-    media_id: mediaId,
-    alt,
-    caption: caption || null,
-    contents_label: contentsLabel || null,
-    display_order: displayOrder,
-  })
-  if (error) fail('Adding publication page', error.message)
-  finish('page-added')
-}
+  const title = text(formData, 'title', 240) || submission.question
+  const slug = slugify(text(formData, 'slug', 200) || title)
+  const introduction = text(formData, 'introduction', 4000) || submission.question
+  if (!title || !slug || !introduction) invalid('invalid-question')
 
-export async function deletePublicationPage(formData: FormData) {
-  const supabase = await requireEditor()
-  const id = text(formData, 'id', 128)
-  if (!id) redirect('/editor?error=invalid-page')
-  const { data, error } = await supabase
-    .from('publication_pages')
-    .delete()
-    .eq('id', id)
+  const { data: question, error: questionError } = await supabase
+    .from('questions')
+    .insert({
+      title,
+      slug,
+      introduction,
+      category_id: categoryId,
+      status: 'draft',
+      public_visibility: false,
+      featured: false,
+      origin_submission_id: submissionId,
+    })
+    .select('id,slug')
+    .single()
+  if (questionError) fail('Creating draft question', questionError.message)
+
+  const { data: updatedSubmission, error: updateError } = await supabase
+    .from('question_submissions')
+    .update({ status: 'converted' })
+    .eq('id', submissionId)
     .select('id')
     .maybeSingle()
-  if (error) fail('Deleting publication page', error.message)
-  if (!data) fail('Deleting publication page', 'No matching page was deleted')
-  finish('page-removed')
-}
-
-export async function addContributor(formData: FormData) {
-  const supabase = await requireEditor()
-  const publicationId = text(formData, 'publication_id', 128)
-  const name = text(formData, 'name', 160)
-  const role = text(formData, 'role', 160)
-  const displayOrder = Number(text(formData, 'display_order', 8) || '0')
-  if (!publicationId || !name || !Number.isSafeInteger(displayOrder) || displayOrder < 0) {
-    redirect('/editor?error=invalid-contributor')
-  }
-  const { error } = await supabase.from('publication_contributors').insert({
-    publication_id: publicationId,
-    name,
-    role,
-    display_order: displayOrder,
-  })
-  if (error) fail('Adding contributor', error.message)
-  finish('contributor-added')
-}
-
-export async function addReference(formData: FormData) {
-  const supabase = await requireEditor()
-  const title = text(formData, 'title', 300)
-  const publicationId = text(formData, 'publication_id', 128)
-  const sourceType = text(formData, 'source_type', 30)
-  const url = text(formData, 'url', 2000)
-  const editorialNotes = text(formData, 'editorial_notes', 2000)
-  if (!title || !publicationId || !isOneOf(sourceType, referenceTypes)) {
-    redirect('/editor?error=invalid-reference')
-  }
-  if (url && !/^https?:\/\//i.test(url)) redirect('/editor?error=invalid-reference-url')
-
-  const { data: reference, error } = await supabase.from('publication_references').insert({
-    title,
-    publication_id: publicationId,
-    source_type: sourceType,
-    author_or_institution: text(formData, 'author_or_institution', 300) || null,
-    book_or_publication_title: text(formData, 'book_or_publication_title', 300) || null,
-    chapter: text(formData, 'chapter', 120) || null,
-    page: text(formData, 'page', 80) || null,
-    volume: text(formData, 'volume', 80) || null,
-    url: url || null,
-  }).select('id').single()
-  if (error) fail('Adding reference', error.message)
-  if (editorialNotes) {
-    const { error: noteError } = await supabase.from('reference_editorial_notes').insert({
-      reference_id: reference.id,
-      editorial_notes: editorialNotes,
-    })
-    if (noteError) {
-      const { error: cleanupError } = await supabase
-        .from('publication_references')
-        .delete()
-        .eq('id', reference.id)
-      if (cleanupError) {
-        console.error('Failed to clean up a reference without its private notes:', cleanupError.message)
-      }
-      fail('Saving private reference notes', noteError.message)
+  if (updateError || !updatedSubmission) {
+    const { error: cleanupError } = await supabase.from('questions').delete().eq('id', question.id)
+    if (cleanupError) {
+      console.error(
+        'Could not remove a draft after submission conversion failed:',
+        cleanupError.message,
+      )
     }
+    fail('Converting question submission', updateError?.message ?? 'Submission no longer exists')
   }
-  finish('reference-added')
+
+  finish('submission-converted', [`/explore/${question.slug}`])
 }
 
 export async function updateQuestionSubmission(formData: FormData) {
   const supabase = await requireEditor()
-  const id = text(formData, 'id', 128)
+  const id = uuid(formData, 'id')
   const status = text(formData, 'status', 30)
   const editorialNotes = text(formData, 'editorial_notes', 4000)
-  const convertedQuestionId = text(formData, 'converted_question_id', 128) || null
-  if (!id || !isOneOf(status, questionSubmissionStatuses)) {
-    redirect('/editor?error=invalid-submission')
+  if (!isOneOf(status, questionSubmissionStatuses)) invalid('invalid-submission')
+
+  if (status === 'converted') {
+    const { data: linkedQuestion, error } = await supabase
+      .from('questions')
+      .select('id')
+      .eq('origin_submission_id', id)
+      .maybeSingle()
+    if (error) fail('Checking converted question', error.message)
+    if (!linkedQuestion) invalid('convert-submission-first')
   }
+
   const { data, error } = await supabase
     .from('question_submissions')
-    .update({
-      status,
-      editorial_notes: editorialNotes || null,
-      converted_question_id: convertedQuestionId,
-    })
+    .update({ status, editorial_notes: editorialNotes || null })
     .eq('id', id)
     .select('id')
     .maybeSingle()
@@ -379,11 +421,10 @@ export async function updateQuestionSubmission(formData: FormData) {
 
 export async function updateContactSubmission(formData: FormData) {
   const supabase = await requireEditor()
-  const id = text(formData, 'id', 128)
+  const id = uuid(formData, 'id')
   const status = text(formData, 'status', 30)
-  if (!id || !isOneOf(status, contactStatuses)) {
-    redirect('/editor?error=invalid-submission')
-  }
+  if (!isOneOf(status, contactStatuses)) invalid('invalid-submission')
+
   const { data, error } = await supabase
     .from('contact_submissions')
     .update({ status })
@@ -393,4 +434,185 @@ export async function updateContactSubmission(formData: FormData) {
   if (error) fail('Updating contact submission', error.message)
   if (!data) fail('Updating contact submission', 'No matching submission was updated')
   finish('submission-updated')
+}
+
+export async function savePublication(formData: FormData) {
+  const supabase = await requireEditor()
+  const id = uuid(formData, 'id', true)
+  const title = text(formData, 'title', 240)
+  const slug = slugify(text(formData, 'slug', 200) || title)
+  const subtitle = text(formData, 'subtitle', 300)
+  const description = text(formData, 'description', 4000)
+  const categoryId = uuid(formData, 'category_id')
+  const issueNumber = text(formData, 'issue_number', 80)
+  const publicationDate = text(formData, 'publication_date', 10)
+  const readingTime = Number(text(formData, 'reading_time', 5))
+  const status = text(formData, 'status', 20)
+  const author = text(formData, 'author_or_contributor', 240)
+  const contributors = parseContributors(text(formData, 'contributors', 40000))
+  const content = parseContent(text(formData, 'content', 500000))
+  const coverFile = getUpload(formData, 'cover_file', 'image')
+  const pdfFile = getUpload(formData, 'pdf_file', 'pdf')
+  if ((coverFile?.size ?? 0) + (pdfFile?.size ?? 0) > maxUploadBytes) {
+    invalid('files-too-large')
+  }
+
+  if (
+    !title ||
+    !slug ||
+    !description ||
+    !issueNumber ||
+    !validDate(publicationDate) ||
+    !Number.isSafeInteger(readingTime) ||
+    readingTime < 1 ||
+    !isOneOf(status, publicationStatuses)
+  ) {
+    invalid('invalid-publication')
+  }
+
+  let existing: { slug: string; cover_path: string; pdf_path: string | null } | null = null
+  if (id) {
+    const { data, error } = await supabase
+      .from('publications')
+      .select('slug,cover_path,pdf_path')
+      .eq('id', id)
+      .maybeSingle()
+    if (error) fail('Loading publication', error.message)
+    if (!data) invalid('publication-not-found')
+    existing = data
+  }
+
+  if (!coverFile && !existing?.cover_path) invalid('cover-required')
+  if (status === 'published' && !pdfFile && !existing?.pdf_path) {
+    invalid('pdf-required')
+  }
+
+  const uploadedPaths: string[] = []
+  const uploadedCover = coverFile ? await uploadPublicationFile(supabase, coverFile) : null
+  if (uploadedCover) uploadedPaths.push(uploadedCover)
+  const uploadedPDF = pdfFile ? await uploadPublicationFile(supabase, pdfFile) : null
+  if (uploadedPDF) uploadedPaths.push(uploadedPDF)
+
+  const values = {
+    title,
+    slug,
+    subtitle: subtitle || null,
+    description,
+    category_id: categoryId,
+    issue_number: issueNumber,
+    publication_date: publicationDate,
+    reading_time: readingTime,
+    author_or_contributor: author || null,
+    contributors,
+    featured: checked(formData, 'featured'),
+    status,
+    cover_path: uploadedCover ?? existing?.cover_path ?? '',
+    pdf_path: uploadedPDF ?? existing?.pdf_path ?? null,
+    content,
+  }
+
+  const result = id
+    ? await supabase.from('publications').update(values).eq('id', id).select('id').maybeSingle()
+    : await supabase.from('publications').insert(values).select('id').maybeSingle()
+  if (result.error) {
+    await removeUploadedFiles(supabase, uploadedPaths)
+    fail('Saving publication', result.error.message)
+  }
+  if (!result.data) {
+    await removeUploadedFiles(supabase, uploadedPaths)
+    fail('Saving publication', 'No publication was saved')
+  }
+
+  finish('publication-saved', [
+    ...(existing?.slug ? [`/publications/${existing.slug}`] : []),
+    `/publications/${slug}`,
+  ])
+}
+
+export async function addReference(formData: FormData) {
+  const supabase = await requireEditor()
+  const title = text(formData, 'title', 300)
+  const publicationId = uuid(formData, 'publication_id')
+  const sourceType = text(formData, 'source_type', 30)
+  const url = text(formData, 'url', 2000)
+  const editorialNotes = text(formData, 'editorial_notes', 2000)
+  if (!title || !isOneOf(sourceType, referenceTypes)) invalid('invalid-reference')
+  if (url && !/^https:\/\//i.test(url)) invalid('invalid-reference-url')
+
+  const { data: reference, error } = await supabase
+    .from('publication_references')
+    .insert({
+      title,
+      publication_id: publicationId,
+      source_type: sourceType,
+      author_or_institution: text(formData, 'author_or_institution', 300) || null,
+      book_or_publication_title: text(formData, 'book_or_publication_title', 300) || null,
+      chapter: text(formData, 'chapter', 120) || null,
+      page: text(formData, 'page', 80) || null,
+      volume: text(formData, 'volume', 80) || null,
+      url: url || null,
+    })
+    .select('id')
+    .single()
+  if (error) fail('Adding reference', error.message)
+
+  if (editorialNotes) {
+    const { error: noteError } = await supabase
+      .from('reference_editorial_notes')
+      .insert({ reference_id: reference.id, editorial_notes: editorialNotes })
+    if (noteError) {
+      const { error: cleanupError } = await supabase
+        .from('publication_references')
+        .delete()
+        .eq('id', reference.id)
+      if (cleanupError) {
+        console.error(
+          'Could not clean up a reference without its private notes:',
+          cleanupError.message,
+        )
+      }
+      fail('Saving private reference notes', noteError.message)
+    }
+  }
+  finish('reference-added')
+}
+
+export async function addRelatedPublication(formData: FormData) {
+  const supabase = await requireEditor()
+  const publicationId = uuid(formData, 'publication_id')
+  const relatedPublicationId = uuid(formData, 'related_publication_id')
+  const displayOrder = Number(text(formData, 'display_order', 8) || '0')
+  if (
+    publicationId === relatedPublicationId ||
+    !Number.isSafeInteger(displayOrder) ||
+    displayOrder < 0
+  ) {
+    invalid('invalid-related-publication')
+  }
+
+  const { error } = await supabase.from('publication_related_publications').insert({
+    publication_id: publicationId,
+    related_publication_id: relatedPublicationId,
+    display_order: displayOrder,
+  })
+  if (error) fail('Adding related publication', error.message)
+  finish('related-publication-added')
+}
+
+export async function removeRelatedPublication(formData: FormData) {
+  const supabase = await requireEditor()
+  const publicationId = uuid(formData, 'publication_id')
+  const relatedPublicationId = uuid(formData, 'related_publication_id')
+  if (publicationId === relatedPublicationId) invalid('invalid-related-publication')
+
+  const { data, error } = await supabase
+    .from('publication_related_publications')
+    .delete()
+    .eq('publication_id', publicationId)
+    .eq('related_publication_id', relatedPublicationId)
+    .select('publication_id')
+    .maybeSingle()
+  if (error) fail('Removing related publication', error.message)
+  if (!data) fail('Removing related publication', 'No matching relationship was removed')
+  finish('related-publication-removed')
 }

@@ -24,7 +24,7 @@ export function SiteFooter() {
           <p className="footer-label">Editorial</p>
           <Link href="/explore#ask">Ask a question</Link>
           <Link href="/contact">Contact</Link>
-          <Link href="/editor">Editorial studio</Link>
+          {/* <Link href="/editor">Editorial studio</Link> */}
         </div>
       </div>
       <div className="footer-base">

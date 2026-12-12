@@ -1,7 +1,9 @@
-type Table<Row, Insert = Partial<Row>, Update = Partial<Row>> = {
+export type Json = string | number | boolean | null | { [key: string]: Json | undefined } | Json[]
+
+type Table<Row> = {
   Row: Row
-  Insert: Insert
-  Update: Update
+  Insert: Partial<Row>
+  Update: Partial<Row>
   Relationships: []
 }
 
@@ -12,73 +14,8 @@ export type CategoryRow = {
   description: string
   display_order: number
   active: boolean
-  image_media_id: string | null
   created_at: string
   updated_at: string
-}
-
-export type MediaRow = {
-  id: string
-  storage_path: string
-  file_name: string
-  content_type: string
-  alt: string
-  folder_id: string | null
-  created_at: string
-}
-
-export type MediaFolderRow = {
-  id: string
-  name: string
-  parent_id: string | null
-  created_at: string
-}
-
-export type MediaTagRow = {
-  id: string
-  name: string
-  created_at: string
-}
-
-export type MediaTagAssignmentRow = {
-  media_id: string
-  tag_id: string
-}
-
-export type PublicationRow = {
-  id: string
-  title: string
-  slug: string
-  subtitle: string | null
-  description: string
-  category_id: string
-  issue_number: string
-  publication_date: string
-  reading_time: number
-  featured: boolean
-  status: 'draft' | 'published' | 'archived'
-  cover_media_id: string | null
-  pdf_media_id: string | null
-  created_at: string
-  updated_at: string
-}
-
-export type PublicationContributorRow = {
-  id: string
-  publication_id: string
-  name: string
-  role: string
-  display_order: number
-}
-
-export type PublicationPageRow = {
-  id: string
-  publication_id: string
-  media_id: string
-  alt: string
-  caption: string | null
-  contents_label: string | null
-  display_order: number
 }
 
 export type QuestionRow = {
@@ -87,10 +24,11 @@ export type QuestionRow = {
   slug: string
   introduction: string
   category_id: string
-  public_visibility: boolean
   featured: boolean
+  public_visibility: boolean
   status: 'draft' | 'published' | 'archived'
   related_publication_id: string | null
+  origin_submission_id: string | null
   created_at: string
   updated_at: string
 }
@@ -103,7 +41,48 @@ export type QuestionSubmissionRow = {
   email: string | null
   status: 'pending' | 'under-review' | 'accepted' | 'rejected' | 'converted' | 'archived'
   editorial_notes: string | null
-  converted_question_id: string | null
+  created_at: string
+}
+
+export type PublicationRow = {
+  id: string
+  title: string
+  slug: string
+  subtitle: string | null
+  description: string
+  category_id: string
+  issue_number: string
+  publication_date: string
+  reading_time: number
+  author_or_contributor: string | null
+  contributors: Json
+  featured: boolean
+  status: 'draft' | 'published' | 'archived'
+  cover_path: string
+  pdf_path: string | null
+  content: Json
+  created_at: string
+  updated_at: string
+}
+
+export type PublicationRelatedRow = {
+  publication_id: string
+  related_publication_id: string
+  display_order: number
+  created_at: string
+}
+
+export type ReferenceRow = {
+  id: string
+  publication_id: string
+  title: string
+  author_or_institution: string | null
+  source_type: 'book' | 'journal' | 'website' | 'manuscript' | 'other'
+  book_or_publication_title: string | null
+  chapter: string | null
+  page: string | null
+  volume: string | null
+  url: string | null
   created_at: string
 }
 
@@ -117,46 +96,33 @@ export type ContactSubmissionRow = {
   created_at: string
 }
 
-export type ReferenceRow = {
-  id: string
-  title: string
-  author_or_institution: string | null
-  source_type: 'book' | 'journal' | 'website' | 'manuscript' | 'other'
-  book_or_publication_title: string | null
-  chapter: string | null
-  page: string | null
-  volume: string | null
-  url: string | null
-  publication_id: string
-  created_at: string
-}
-
-export type ReferenceEditorialNoteRow = {
-  reference_id: string
-  editorial_notes: string
+export type NewsletterSubscriberRow = {
+  email: string
+  subscribed_at: string
+  unsubscribe_token: string
+  unsubscribed_at: string | null
 }
 
 type PublicSchema = {
   Tables: {
-    admin_users: Table<{ user_id: string; created_at: string }>
     categories: Table<CategoryRow>
-    media_folders: Table<MediaFolderRow>
-    media_tags: Table<MediaTagRow>
-    media: Table<MediaRow>
-    media_tag_assignments: Table<MediaTagAssignmentRow>
-    publications: Table<PublicationRow>
-    publication_contributors: Table<PublicationContributorRow>
-    publication_pages: Table<PublicationPageRow>
     questions: Table<QuestionRow>
-    question_editorial_metadata: Table<{ question_id: string; origin_submission_id: string | null }>
     question_submissions: Table<QuestionSubmissionRow>
-    contact_submissions: Table<ContactSubmissionRow>
+    publications: Table<PublicationRow>
+    publication_related_publications: Table<PublicationRelatedRow>
     publication_references: Table<ReferenceRow>
-    reference_editorial_notes: Table<ReferenceEditorialNoteRow>
+    reference_editorial_notes: Table<{
+      reference_id: string
+      editorial_notes: string
+      updated_at: string
+    }>
+    contact_submissions: Table<ContactSubmissionRow>
+    newsletter_subscribers: Table<NewsletterSubscriberRow>
   }
   Views: Record<string, never>
   Functions: {
-    is_editor: { Args: Record<PropertyKey, never>; Returns: boolean }
+    is_editor: { Args: Record<string, never>; Returns: boolean }
+    unsubscribe_newsletter: { Args: { p_token: string }; Returns: boolean }
   }
   Enums: Record<string, never>
   CompositeTypes: Record<string, never>
@@ -164,24 +130,37 @@ type PublicSchema = {
 
 export type Database = { public: PublicSchema }
 
-export type Media = MediaRow & { url: string }
+export type Category = CategoryRow
 
-export type PublicationPage = PublicationPageRow & { image: Media | null }
+export type PublicationSummary = Pick<
+  PublicationRow,
+  | 'id'
+  | 'title'
+  | 'slug'
+  | 'description'
+  | 'issue_number'
+  | 'publication_date'
+  | 'reading_time'
+  | 'cover_path'
+> & { coverUrl: string | null }
 
-export type Category = CategoryRow & { image: Media | null }
-
-export type Question = QuestionRow & {
-  category: Category | null
-  relatedPublication: Pick<PublicationRow, 'title' | 'slug' | 'description'> | null
+export type PublicationContributor = {
+  name: string
+  role?: string | null
 }
 
 export type Publication = PublicationRow & {
   category: Category | null
-  cover: Media | null
-  pdf: Media | null
-  pages: PublicationPage[]
-  contributors: PublicationContributorRow[]
+  coverUrl: string | null
+  pdfUrl: string | null
+  publicationContributors: PublicationContributor[]
   references: ReferenceRow[]
+  relatedPublications: PublicationSummary[]
+}
+
+export type Question = QuestionRow & {
+  category: Category | null
+  relatedPublication: Pick<PublicationRow, 'title' | 'slug' | 'description'> | null
 }
 
 export type PageResult<T> = {

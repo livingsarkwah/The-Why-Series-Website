@@ -4,28 +4,15 @@
   "version": "0.0.0",
   "type": "module",
   "scripts": {
-    "dev": "node scripts/run-next.mjs dev",
-    "build": "node scripts/run-payload.mjs build",
-    "start": "node scripts/run-next.mjs start",
-    "format": "oxfmt",
-    "generate:importmap": "node scripts/run-payload.mjs generate:importmap",
-    "generate:types": "node scripts/run-payload.mjs generate:types",
-    "payload": "node scripts/run-payload.mjs"
+    "dev": "next dev --webpack",
+    "build": "next build",
+    "start": "next start",
+    "format": "oxfmt"
   },
   "dependencies": {
-    "@payloadcms/figma": "1.0.0-beta.6",
-    "@payloadcms/next": "4.0.0-beta.12",
-    "@payloadcms/plugin-cloud-storage": "4.0.0-beta.12",
-    "@payloadcms/plugin-mcp": "4.0.0-beta.12",
-    "@payloadcms/richtext-lexical": "4.0.0-beta.12",
-    "@payloadcms/translations": "4.0.0-beta.12",
-    "@payloadcms/ui": "4.0.0-beta.12",
     "@supabase/ssr": "^0.12.7",
     "@supabase/supabase-js": "^2.120.0",
-    "graphql": "^16.8.1",
-    "monaco-editor": "0.55.1",
     "next": "16.4.6",
-    "payload": "4.0.0-beta.12",
     "react": "19.3.1",
     "react-dom": "19.3.1"
   },

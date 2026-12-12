@@ -1,7 +1,12 @@
 'use client'
 
 import { useActionState } from 'react'
-import { submitContact, submitQuestion, type FormState } from '@/app/(frontend)/actions'
+import {
+  submitContact,
+  submitQuestion,
+  subscribeNewsletter,
+  type FormState,
+} from '@/app/(frontend)/actions'
 
 const initialState: FormState = { status: 'idle', message: '' }
 
@@ -16,7 +21,7 @@ export function QuestionForm() {
     <form action={action} className="editorial-form">
       <div className="field full">
         <label htmlFor="question">Your question *</label>
-        <textarea id="question" name="question" rows={3} required aria-describedby={state.errors?.question ? 'question-error' : undefined} />
+        <textarea id="question" name="question" rows={3} maxLength={1200} required aria-describedby={state.errors?.question ? 'question-error' : undefined} />
         {state.errors?.question && <small id="question-error">{state.errors.question}</small>}
       </div>
       <div className="field full">
@@ -53,6 +58,40 @@ export function ContactForm() {
       <input name="website" tabIndex={-1} autoComplete="off" className="honey" aria-hidden="true" />
       <div className="form-foot"><p>Messages are stored privately for the editorial team.</p><button className="button lime" disabled={pending}>{pending ? 'Sending…' : 'Send message'}</button></div>
       <Status state={state} />
+    </form>
+  )
+}
+
+export function NewsletterForm() {
+  const [state, action, pending] = useActionState(subscribeNewsletter, initialState)
+
+  return (
+    <form action={action} className="newsletter-form">
+      <label htmlFor="newsletter-email">Email address</label>
+      <div className="newsletter-input-row">
+        <input
+          id="newsletter-email"
+          name="newsletter-email"
+          type="email"
+          autoComplete="email"
+          maxLength={254}
+          placeholder="you@example.com"
+          required
+        />
+        <button className="button lime" type="submit" disabled={pending}>
+          {pending ? 'Subscribing…' : 'Subscribe'}
+        </button>
+      </div>
+      <input
+        name="newsletter-website"
+        tabIndex={-1}
+        autoComplete="off"
+        className="honey"
+        aria-hidden="true"
+      />
+      <p className="newsletter-feedback" role={state.status === 'error' ? 'alert' : 'status'}>
+        {state.message || 'Updates about new publications and questions worth exploring.'}
+      </p>
     </form>
   )
 }
