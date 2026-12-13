@@ -117,43 +117,11 @@ export function PublicationFields({
               Build the reader in order. Add sections, then use the arrows to arrange them.
             </p>
           </div>
-          <div className="publication-block-add">
-            <label className="editor-field">
-              <span>Block type</span>
-              <select
-                value={newBlockType}
-                onChange={(event) => {
-                  if (isPublicationBlockType(event.target.value)) {
-                    setNewBlockType(event.target.value)
-                  }
-                }}
-              >
-                {publicationBlockDefinitions.map((definition) => (
-                  <option value={definition.type} key={definition.type}>
-                    {definition.label}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <button
-              type="button"
-              className="button lime"
-              onClick={() => {
-                const definition = createBlock(newBlockType)
-                setBlocks((current) => [
-                  ...current,
-                  { id: `new-${nextBlockId.current++}`, block: definition },
-                ])
-              }}
-            >
-              Add block
-            </button>
-          </div>
         </div>
 
         {blocks.length === 0 ? (
           <p className="publication-editor-empty">
-            No content blocks yet. Choose a block type above to start writing.
+            No content blocks yet. Choose a block type below to start writing.
           </p>
         ) : (
           <ol className="publication-block-list">
@@ -249,6 +217,38 @@ export function PublicationFields({
             })}
           </ol>
         )}
+        <div className="publication-block-add publication-block-add-bottom">
+          <label className="editor-field">
+            <span>Block type</span>
+            <select
+              value={newBlockType}
+              onChange={(event) => {
+                if (isPublicationBlockType(event.target.value)) {
+                  setNewBlockType(event.target.value)
+                }
+              }}
+            >
+              {publicationBlockDefinitions.map((definition) => (
+                <option value={definition.type} key={definition.type}>
+                  {definition.label}
+                </option>
+              ))}
+            </select>
+          </label>
+          <button
+            type="button"
+            className="button lime"
+            onClick={() => {
+              const definition = createBlock(newBlockType)
+              setBlocks((current) => [
+                ...current,
+                { id: `new-${nextBlockId.current++}`, block: definition },
+              ])
+            }}
+          >
+            Add block
+          </button>
+        </div>
       </section>
 
       <section className="publication-fields-editor" aria-labelledby={contributorsHeadingId}>

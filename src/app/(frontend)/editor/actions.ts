@@ -21,6 +21,8 @@ const questionSubmissionStatuses = [
 const contactStatuses = ['new', 'read', 'replied', 'archived'] as const
 const referenceTypes = ['book', 'journal', 'website', 'manuscript', 'other'] as const
 const uuidPattern = /^[\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12}$/i
+const publicationUploadPathPattern =
+  /^cms\/[\da-f]{8}-[\da-f]{4}-[1-8][\da-f]{3}-[89ab][\da-f]{3}-[\da-f]{12}-[A-Za-z0-9._-]{1,120}$/i
 const maxUploadBytes = 24 * 1024 * 1024
 
 function invalid(code: string): never {
@@ -142,21 +144,6 @@ function parseContributors(raw: string): Json[] {
   return contributors
 }
 
-function getUpload(formData: FormData, key: string, kind: 'image' | 'pdf') {
-  const entry = formData.get(key)
-  if (entry === null) return null
-  if (!(entry instanceof File)) invalid('invalid-file')
-  if (entry.size === 0) return null
-  if (entry.size > maxUploadBytes) invalid('file-too-large')
-
-  const allowedTypes =
-    kind === 'image'
-      ? new Set(['image/jpeg', 'image/png', 'image/webp'])
-      : new Set(['application/pdf'])
-  if (!allowedTypes.has(entry.type)) invalid('invalid-file')
-  return entry
-}
-
 function safeFilename(filename: string) {
   const basename = filename.split(/[\\/]/).pop() ?? ''
   return (
@@ -167,16 +154,60 @@ function safeFilename(filename: string) {
   )
 }
 
-async function uploadPublicationFile(
-  supabase: Awaited<ReturnType<typeof createServerSupabaseClient>>,
-  file: File,
-) {
-  const path = `cms/${crypto.randomUUID()}-${safeFilename(file.name)}`
-  const { error } = await supabase.storage
+export async function createPublicationUploadUrl(input: {
+  kind: 'image' | 'pdf'
+  filename: string
+  contentType: string
+  size: number
+}): Promise<{ path: string; token: string } | { error: 'invalid-file' | 'file-too-large' | 'upload-failed' }> {
+  const supabase = await requireEditor()
+  if (!input || typeof input !== 'object') return { error: 'invalid-file' }
+  const { kind, filename, contentType, size } = input
+  if (
+    !isOneOf(kind, ['image', 'pdf']) ||
+    typeof filename !== 'string' ||
+    typeof contentType !== 'string' ||
+    typeof size !== 'number'
+  ) {
+    return { error: 'invalid-file' }
+  }
+  const allowedTypes =
+    kind === 'image'
+      ? new Set(['image/jpeg', 'image/png', 'image/webp'])
+      : new Set(['application/pdf'])
+  if (
+    !filename ||
+    filename.length > 255 ||
+    !allowedTypes.has(contentType) ||
+    !Number.isSafeInteger(size) ||
+    size <= 0
+  ) {
+    return { error: 'invalid-file' }
+  }
+  if (size > maxUploadBytes) return { error: 'file-too-large' }
+
+  const path = `cms/${crypto.randomUUID()}-${safeFilename(filename)}`
+  const { data, error } = await supabase.storage
     .from('publication-files')
-    .upload(path, file, { contentType: file.type, upsert: false })
-  if (error) fail('Uploading publication file', error.message)
-  return path
+    .createSignedUploadUrl(path, { upsert: false })
+  if (error) {
+    console.error('Creating publication upload URL failed:', error.message)
+    return { error: 'upload-failed' }
+  }
+  return { path: data.path, token: data.token }
+}
+
+export async function cleanupPublicationUploads(paths: string[]) {
+  const supabase = await requireEditor()
+  if (
+    !Array.isArray(paths) ||
+    !paths.every(
+      (path) => typeof path === 'string' && publicationUploadPathPattern.test(path),
+    )
+  ) {
+    invalid('invalid-file')
+  }
+  await removeUploadedFiles(supabase, paths)
 }
 
 async function removeUploadedFiles(
@@ -451,9 +482,27 @@ export async function savePublication(formData: FormData) {
   const author = text(formData, 'author_or_contributor', 240)
   const contributors = parseContributors(text(formData, 'contributors', 40000))
   const content = parseContent(text(formData, 'content', 500000))
-  const coverFile = getUpload(formData, 'cover_file', 'image')
-  const pdfFile = getUpload(formData, 'pdf_file', 'pdf')
-  if ((coverFile?.size ?? 0) + (pdfFile?.size ?? 0) > maxUploadBytes) {
+  const coverPath = text(formData, 'cover_file_path', 180) || null
+  const pdfPath = text(formData, 'pdf_file_path', 180) || null
+  const coverSize = Number(text(formData, 'cover_file_size', 12) || '0')
+  const pdfSize = Number(text(formData, 'pdf_file_size', 12) || '0')
+  if (
+    (coverPath && !publicationUploadPathPattern.test(coverPath)) ||
+    (pdfPath && !publicationUploadPathPattern.test(pdfPath)) ||
+    !Number.isSafeInteger(coverSize) ||
+    !Number.isSafeInteger(pdfSize) ||
+    coverSize < 0 ||
+    pdfSize < 0 ||
+    (Boolean(coverPath) !== (coverSize > 0)) ||
+    (Boolean(pdfPath) !== (pdfSize > 0))
+  ) {
+    invalid('invalid-file')
+  }
+  if (coverSize + pdfSize > maxUploadBytes) {
+    await removeUploadedFiles(
+      supabase,
+      [coverPath, pdfPath].filter((path): path is string => path !== null),
+    )
     invalid('files-too-large')
   }
 
@@ -482,16 +531,12 @@ export async function savePublication(formData: FormData) {
     existing = data
   }
 
-  if (!coverFile && !existing?.cover_path) invalid('cover-required')
-  if (status === 'published' && !pdfFile && !existing?.pdf_path) {
+  if (!coverPath && !existing?.cover_path) invalid('cover-required')
+  if (status === 'published' && !pdfPath && !existing?.pdf_path) {
     invalid('pdf-required')
   }
 
-  const uploadedPaths: string[] = []
-  const uploadedCover = coverFile ? await uploadPublicationFile(supabase, coverFile) : null
-  if (uploadedCover) uploadedPaths.push(uploadedCover)
-  const uploadedPDF = pdfFile ? await uploadPublicationFile(supabase, pdfFile) : null
-  if (uploadedPDF) uploadedPaths.push(uploadedPDF)
+  const uploadedPaths = [coverPath, pdfPath].filter((path): path is string => path !== null)
 
   const values = {
     title,
@@ -506,8 +551,8 @@ export async function savePublication(formData: FormData) {
     contributors,
     featured: checked(formData, 'featured'),
     status,
-    cover_path: uploadedCover ?? existing?.cover_path ?? '',
-    pdf_path: uploadedPDF ?? existing?.pdf_path ?? null,
+    cover_path: coverPath ?? existing?.cover_path ?? '',
+    pdf_path: pdfPath ?? existing?.pdf_path ?? null,
     content,
   }
 

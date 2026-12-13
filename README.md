@@ -54,7 +54,10 @@ project's `is_editor()` function. There is no public editor signup.
 ## Supabase data
 
 The app connects to the existing Supabase schema and private
-`publication-files` Storage bucket. It uses signed URLs for publication files.
+`publication-files` Storage bucket. Publication covers and PDFs upload directly
+from the editor to Supabase Storage using short-lived, editor-authorized signed
+upload URLs; they do not pass through Vercel Functions. Public readers use
+signed download URLs.
 Do not apply a new schema migration or create a second database for this app.
 The root `migration-file.txt`, `question-submissions.txt`, and
 `storage-object.txt` files are supplied schema snapshots, not SQL migrations.

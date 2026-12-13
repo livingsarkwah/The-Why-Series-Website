@@ -6,13 +6,13 @@ import {
   convertQuestionSubmission,
   removeRelatedPublication,
   saveCategory,
-  savePublication,
   saveQuestion,
   signOutEditor,
   updateContactSubmission,
   updateQuestionSubmission,
 } from './actions'
 import { PublicationFields } from './PublicationFields'
+import { PublicationForm, PublicationSubmitButton } from './PublicationForm'
 import { createServerSupabaseClient } from '@/lib/supabase/server'
 import type {
   CategoryRow,
@@ -566,7 +566,7 @@ export default async function EditorialStudioPage({
           <summary>
             <span>Add a publication</span>
           </summary>
-          <form action={savePublication} className="editor-form-grid">
+          <PublicationForm>
             <TextField name="title" label="Title" required maxLength={240} />
             <TextField name="slug" label="Slug (optional; generated from title)" maxLength={200} />
             <TextField name="subtitle" label="Subtitle" maxLength={300} />
@@ -601,8 +601,8 @@ export default async function EditorialStudioPage({
             <TextArea name="description" label="Description" required maxLength={4000} />
             <PublicationFields content={[]} contributors={[]} />
             <Checkbox name="featured" label="Feature on the home page" checked={false} />
-            <SaveButton>Create publication</SaveButton>
-          </form>
+            <PublicationSubmitButton>Create publication</PublicationSubmitButton>
+          </PublicationForm>
         </details>
 
         {publications.map((item) => {
@@ -618,7 +618,7 @@ export default async function EditorialStudioPage({
                   {item.status} · {item.issue_number}
                 </small>
               </summary>
-              <form action={savePublication} className="editor-form-grid">
+              <PublicationForm>
                 <input type="hidden" name="id" value={item.id} />
                 <TextField name="title" label="Title" value={item.title} required maxLength={240} />
                 <TextField name="slug" label="Slug" value={item.slug} required maxLength={200} />
@@ -687,8 +687,8 @@ export default async function EditorialStudioPage({
                   label="Feature on the home page"
                   checked={item.featured}
                 />
-                <SaveButton />
-              </form>
+                <PublicationSubmitButton>Save changes</PublicationSubmitButton>
+              </PublicationForm>
 
               <div className="editor-subsection">
                 <h3>Related publications</h3>
