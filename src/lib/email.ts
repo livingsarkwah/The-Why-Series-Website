@@ -1,6 +1,10 @@
 import 'server-only'
 
 import { Resend } from 'resend'
+import {
+  renderNewsletterConfirmationEmail,
+  renderPublicationAnnouncementEmail,
+} from '@/lib/email-templates'
 
 type SendResult = { id: string | null; error: string | null }
 
@@ -10,6 +14,9 @@ type PublicationEmail = {
   title: string
   description: string
   slug: string
+  id: string
+  issueNumber?: string | null
+  coverPath?: string | null
 }
 
 function emailConfiguration(): EmailConfiguration {
@@ -32,16 +39,11 @@ function siteUrl(path: string) {
       : process.env.VERCEL_URL
         ? `https://${process.env.VERCEL_URL}`
         : 'http://localhost:3000')
-  return new URL(path, origin).toString()
-}
-
-function escapeHtml(value: string) {
-  return value
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;')
-    .replace(/'/g, '&#39;')
+  const url = new URL(path, origin)
+  if (!['localhost', '127.0.0.1', '::1'].includes(url.hostname)) {
+    url.protocol = 'https:'
+  }
+  return url.toString()
 }
 
 async function sendEmail(input: {
@@ -78,18 +80,26 @@ async function sendEmail(input: {
 
 export function sendNewsletterConfirmation(email: string, token: string) {
   const confirmationUrl = siteUrl(`/newsletter/confirm?token=${encodeURIComponent(token)}`)
+  const websiteUrl = siteUrl('/')
+  const contactUrl = siteUrl('/contact')
   return sendEmail({
     to: email,
     subject: 'Confirm your THE WHY SERIES newsletter subscription',
     idempotencyKey: `newsletter-confirmation/${token}`,
     text: [
-      'Thanks for your interest in THE WHY SERIES.',
+      'THE WHY SERIES',
+      'Understanding Islam, One Question at a Time.',
+      '',
+      'Thank you for your interest in thoughtful questions and careful learning.',
+      '',
       'Confirm your subscription by opening this link:',
       confirmationUrl,
+      `Visit the website: ${websiteUrl}`,
+      `Contact: ${contactUrl}`,
       '',
       'If you did not request this, you can ignore this email.',
     ].join('\n'),
-    html: `<p>Thanks for your interest in THE WHY SERIES.</p><p><a href="${confirmationUrl}">Confirm your newsletter subscription</a></p><p>If you did not request this, you can ignore this email.</p>`,
+    html: renderNewsletterConfirmationEmail({ confirmationUrl, websiteUrl, contactUrl }),
   })
 }
 
@@ -99,12 +109,15 @@ export function sendPublicationAnnouncement(
   publication: PublicationEmail,
   idempotencyKey: string,
 ) {
-  const title = escapeHtml(publication.title)
-  const description = escapeHtml(publication.description)
   const publicationUrl = siteUrl(`/publications/${encodeURIComponent(publication.slug)}`)
+  const websiteUrl = siteUrl('/')
+  const contactUrl = siteUrl('/contact')
   const unsubscribeUrl = siteUrl(
     `/newsletter/unsubscribe?token=${encodeURIComponent(unsubscribeToken)}`,
   )
+  const coverUrl = publication.coverPath
+    ? siteUrl(`/newsletter/publications/${encodeURIComponent(publication.id)}/cover`)
+    : null
 
   return sendEmail({
     to: email,
@@ -112,12 +125,26 @@ export function sendPublicationAnnouncement(
     idempotencyKey,
     text: [
       `A new publication from THE WHY SERIES: ${publication.title}`,
+      ...(publication.issueNumber?.trim() ? [`Edition ${publication.issueNumber.trim()}`] : []),
       publication.description,
       '',
       `Read it: ${publicationUrl}`,
+      `Visit the website: ${websiteUrl}`,
+      `Contact: ${contactUrl}`,
       '',
       `Unsubscribe from publication announcements: ${unsubscribeUrl}`,
     ].join('\n'),
-    html: `<p>A new publication from THE WHY SERIES:</p><h1>${title}</h1><p>${description}</p><p><a href="${publicationUrl}">Read the publication</a></p><hr><p><a href="${unsubscribeUrl}">Unsubscribe from publication announcements</a></p>`,
+    html: renderPublicationAnnouncementEmail({
+      publication: {
+        title: publication.title,
+        description: publication.description,
+        edition: publication.issueNumber,
+        coverUrl,
+      },
+      publicationUrl,
+      websiteUrl,
+      contactUrl,
+      unsubscribeUrl,
+    }),
   })
 }

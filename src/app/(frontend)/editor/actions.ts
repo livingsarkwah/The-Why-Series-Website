@@ -87,6 +87,8 @@ type NewsletterPublication = {
   title: string
   description: string
   slug: string
+  issue_number: string
+  cover_path: string
 }
 
 async function dispatchPublicationAnnouncement(
@@ -195,7 +197,14 @@ async function dispatchPublicationAnnouncement(
     const result = await sendPublicationAnnouncement(
       subscriber.email,
       subscriber.unsubscribe_token,
-      publication,
+      {
+        id: publication.id,
+        title: publication.title,
+        description: publication.description,
+        slug: publication.slug,
+        issueNumber: publication.issue_number,
+        coverPath: publication.cover_path,
+      },
       `newsletter-publication/${delivery.id}`,
     )
     const { error: updateError } = await supabase
@@ -742,6 +751,8 @@ export async function savePublication(formData: FormData) {
       title,
       description,
       slug,
+      issue_number: issueNumber,
+      cover_path: values.cover_path,
     })
     if (announcement.failed || announcement.pending) {
       notice = 'publication-email-pending'
@@ -761,14 +772,21 @@ export async function retryPublicationAnnouncement(formData: FormData) {
   const publicationId = uuid(formData, 'publication_id')
   const { data: publication, error } = await supabase
     .from('publications')
-    .select('id,title,description,slug,status')
+    .select('id,title,description,slug,issue_number,cover_path,status')
     .eq('id', publicationId)
     .maybeSingle()
 
   if (error) fail('Loading publication email retry', error.message)
   if (!publication || publication.status !== 'published') invalid('invalid-publication')
 
-  const result = await dispatchPublicationAnnouncement(supabase, publication)
+  const result = await dispatchPublicationAnnouncement(supabase, {
+    id: publication.id,
+    title: publication.title,
+    description: publication.description,
+    slug: publication.slug,
+    issue_number: publication.issue_number,
+    cover_path: publication.cover_path,
+  })
   finish(
     result.failed || result.pending
       ? 'publication-email-pending'

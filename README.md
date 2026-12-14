@@ -55,9 +55,16 @@ Before enabling this feature:
 2. Set `RESEND_API_KEY` and `RESEND_FROM_EMAIL` in local environment settings
    and Vercel. The sender must use the verified Resend domain.
 3. Set `NEXT_PUBLIC_SITE_URL` to the canonical site origin so confirmation,
-   publication, and unsubscribe links point to the correct domain.
+   publication, and unsubscribe links point to the correct domain. 
 
 Never put the Resend API key in client-side code or commit it to the repository.
+
+For a local, send-free preview, run `pnpm dev` and open
+`/newsletter/email-preview` for the confirmation template or
+`/newsletter/email-preview?type=announcement` for the latest published
+publication. The preview route is available only in development. Announcement
+cover images are served on demand for published publications; the private
+Storage URL is signed and fetched server-side rather than embedded in email.
 
 ## Main routes
 
