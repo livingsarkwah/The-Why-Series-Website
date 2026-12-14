@@ -101,6 +101,20 @@ export type NewsletterSubscriberRow = {
   subscribed_at: string
   unsubscribe_token: string
   unsubscribed_at: string | null
+  confirmation_token: string
+  confirmed_at: string | null
+}
+
+export type NewsletterPublicationDeliveryRow = {
+  id: string
+  publication_id: string
+  subscriber_email: string
+  status: 'pending' | 'sent' | 'failed' | 'skipped'
+  attempt_count: number
+  resend_email_id: string | null
+  last_error: string | null
+  created_at: string
+  sent_at: string | null
 }
 
 type PublicSchema = {
@@ -118,11 +132,17 @@ type PublicSchema = {
     }>
     contact_submissions: Table<ContactSubmissionRow>
     newsletter_subscribers: Table<NewsletterSubscriberRow>
+    newsletter_publication_deliveries: Table<NewsletterPublicationDeliveryRow>
   }
   Views: Record<string, never>
   Functions: {
     is_editor: { Args: Record<string, never>; Returns: boolean }
     unsubscribe_newsletter: { Args: { p_token: string }; Returns: boolean }
+    request_newsletter_confirmation: {
+      Args: { p_email: string }
+      Returns: { status: string; token: string | null }[]
+    }
+    confirm_newsletter_subscription: { Args: { p_token: string }; Returns: boolean }
   }
   Enums: Record<string, never>
   CompositeTypes: Record<string, never>

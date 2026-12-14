@@ -5,6 +5,7 @@ import {
   addRelatedPublication,
   convertQuestionSubmission,
   removeRelatedPublication,
+  retryPublicationAnnouncement,
   saveCategory,
   saveQuestion,
   signOutEditor,
@@ -176,7 +177,8 @@ function statusMessage(code: string | undefined) {
     'invalid-publication': 'Check the publication details, date, and reading time.',
     'cover-required': 'A cover image is required for every publication.',
     'pdf-required': 'Upload a PDF before publishing this publication.',
-    'invalid-content': 'Check that every publication section uses one of the available block types.',
+    'invalid-content':
+      'Check that every publication section uses one of the available block types.',
     'invalid-contributors': 'Each contributor needs a name and a valid role.',
     'invalid-file': 'Choose an image (JPEG, PNG, WebP) or a PDF of the correct type.',
     'file-too-large': 'Each file must be 24 MB or smaller.',
@@ -188,6 +190,10 @@ function statusMessage(code: string | undefined) {
       'Create a linked draft question before marking this submission converted.',
     'save-failed':
       'The change could not be saved. Check the server log for the specific database error.',
+    'publication-email-pending':
+      'Publication saved. Some newsletter emails are pending or failed; retry them from the publication below.',
+    'publication-announced': 'Publication saved and newsletter announcements were sent.',
+    'publication-announcement-retried': 'Pending newsletter announcements were retried.',
   }
   return code
     ? (messages[code] ?? 'That request could not be completed. Check the submitted fields.')
@@ -249,7 +255,7 @@ export default async function EditorialStudioPage({
     supabase.from('reference_editorial_notes').select('*').limit(500),
     supabase
       .from('newsletter_subscribers')
-      .select('email,subscribed_at,unsubscribed_at')
+      .select('email,subscribed_at,unsubscribed_at,confirmed_at')
       .order('subscribed_at', { ascending: false })
       .limit(200),
   ])
@@ -260,15 +266,38 @@ export default async function EditorialStudioPage({
       originQuestionResult,
     )
   const publications = assertQuery<PublicationRow[]>(publicationResult)
+  const publicationIds = publications.map((publication) => publication.id)
+  const deliveryResult = publicationIds.length
+    ? await supabase
+        .from('newsletter_publication_deliveries')
+        .select('publication_id,status')
+        .in('publication_id', publicationIds)
+    : { data: [], error: null }
+  const deliveryRows = assertQuery(deliveryResult)
+  const deliveryCounts = new Map<string, { sent: number; pending: number; failed: number }>()
+  for (const delivery of deliveryRows) {
+    const counts = deliveryCounts.get(delivery.publication_id) ?? {
+      sent: 0,
+      pending: 0,
+      failed: 0,
+    }
+    if (delivery.status === 'sent') counts.sent += 1
+    if (delivery.status === 'pending') counts.pending += 1
+    if (delivery.status === 'failed') counts.failed += 1
+    deliveryCounts.set(delivery.publication_id, counts)
+  }
   const questionSubmissions = assertQuery<QuestionSubmissionRow[]>(questionSubmissionResult)
   const contactSubmissions = assertQuery<ContactSubmissionRow[]>(contactSubmissionResult)
   const relations = assertQuery<PublicationRelatedRow[]>(relationResult)
   const references = assertQuery<ReferenceRow[]>(referenceResult)
   const referenceNotes = assertQuery(referenceNoteResult)
   const newsletterSubscribers =
-    assertQuery<Pick<NewsletterSubscriberRow, 'email' | 'subscribed_at' | 'unsubscribed_at'>[]>(
-      newsletterResult,
-    )
+    assertQuery<
+      Pick<
+        NewsletterSubscriberRow,
+        'email' | 'subscribed_at' | 'unsubscribed_at' | 'confirmed_at'
+      >[]
+    >(newsletterResult)
   const params = await searchParams
 
   const categoryOptions = [
@@ -690,6 +719,25 @@ export default async function EditorialStudioPage({
                 <PublicationSubmitButton>Save changes</PublicationSubmitButton>
               </PublicationForm>
 
+              {deliveryCounts.has(item.id) && (
+                <div className="editor-subsection">
+                  <h3>Newsletter announcements</h3>
+                  <p className="editor-muted">
+                    {deliveryCounts.get(item.id)?.sent ?? 0} sent ·{' '}
+                    {deliveryCounts.get(item.id)?.pending ?? 0} pending ·{' '}
+                    {deliveryCounts.get(item.id)?.failed ?? 0} failed
+                  </p>
+                  {item.status === 'published' &&
+                    ((deliveryCounts.get(item.id)?.pending ?? 0) > 0 ||
+                      (deliveryCounts.get(item.id)?.failed ?? 0) > 0) && (
+                      <form action={retryPublicationAnnouncement}>
+                        <input type="hidden" name="publication_id" value={item.id} />
+                        <SaveButton>Retry pending announcements</SaveButton>
+                      </form>
+                    )}
+                </div>
+              )}
+
               <div className="editor-subsection">
                 <h3>Related publications</h3>
                 {itemRelations.map((relation) => (
@@ -862,14 +910,21 @@ export default async function EditorialStudioPage({
             Newsletter <span>{newsletterSubscribers.length}</span>
           </h2>
           <p className="editor-muted">
-            Subscriber addresses are private. Unsubscribe tokens are not loaded into this dashboard.
+            Subscriber addresses are private. Unconfirmed addresses are not sent publication
+            announcements.
           </p>
         </div>
         <div className="editor-media-grid">
           {newsletterSubscribers.map((subscriber) => (
             <article key={subscriber.email}>
               <strong>{subscriber.email}</strong>
-              <span>{subscriber.unsubscribed_at ? 'Unsubscribed' : 'Subscribed'}</span>
+              <span>
+                {subscriber.unsubscribed_at
+                  ? 'Unsubscribed'
+                  : subscriber.confirmed_at
+                    ? 'Subscribed'
+                    : 'Pending confirmation'}
+              </span>
               <small>{new Date(subscriber.subscribed_at).toLocaleDateString()}</small>
             </article>
           ))}

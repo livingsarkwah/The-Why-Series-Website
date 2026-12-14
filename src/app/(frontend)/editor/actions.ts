@@ -5,6 +5,7 @@ import { redirect } from 'next/navigation'
 import { createServerSupabaseClient } from '@/lib/supabase/server'
 import type { Json } from '@/lib/supabase/database.types'
 import { isPublicationContentBlock } from '@/lib/publication-content'
+import { sendPublicationAnnouncement } from '@/lib/email'
 
 export type LoginState = { error?: string }
 
@@ -24,6 +25,7 @@ const uuidPattern = /^[\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12}$/i
 const publicationUploadPathPattern =
   /^cms\/[\da-f]{8}-[\da-f]{4}-[1-8][\da-f]{3}-[89ab][\da-f]{3}-[\da-f]{12}-[A-Za-z0-9._-]{1,120}$/i
 const maxUploadBytes = 24 * 1024 * 1024
+const announcementBatchSize = 50
 
 function invalid(code: string): never {
   redirect(`/editor?error=${encodeURIComponent(code)}`)
@@ -78,6 +80,166 @@ function finish(action: string, paths: string[] = []) {
   }
   for (const path of paths) revalidatePath(path)
   redirect(`/editor?notice=${encodeURIComponent(action)}`)
+}
+
+type NewsletterPublication = {
+  id: string
+  title: string
+  description: string
+  slug: string
+}
+
+async function dispatchPublicationAnnouncement(
+  supabase: Awaited<ReturnType<typeof createServerSupabaseClient>>,
+  publication: NewsletterPublication,
+) {
+  if (process.env.VERCEL_ENV === 'preview') {
+    return { sent: 0, failed: 0, pending: 0, skipped: true }
+  }
+
+  let subscriberOffset = 0
+  while (true) {
+    const { data: subscribers, error: subscriberError } = await supabase
+      .from('newsletter_subscribers')
+      .select('email')
+      .not('confirmed_at', 'is', null)
+      .is('unsubscribed_at', null)
+      .order('email')
+      .range(subscriberOffset, subscriberOffset + 999)
+
+    if (subscriberError) {
+      console.error('Loading newsletter recipients failed:', subscriberError.message)
+      return { sent: 0, failed: 1, pending: 0, skipped: false }
+    }
+    if (!subscribers.length) break
+
+    const { error: deliveryError } = await supabase
+      .from('newsletter_publication_deliveries')
+      .upsert(
+        subscribers.map((subscriber) => ({
+          publication_id: publication.id,
+          subscriber_email: subscriber.email,
+        })),
+        { onConflict: 'publication_id,subscriber_email', ignoreDuplicates: true },
+      )
+
+    if (deliveryError) {
+      console.error('Queueing publication newsletter emails failed:', deliveryError.message)
+      return { sent: 0, failed: 1, pending: 0, skipped: false }
+    }
+
+    if (subscribers.length < 1000) break
+    subscriberOffset += subscribers.length
+  }
+
+  const { data: deliveries, error: deliveriesError } = await supabase
+    .from('newsletter_publication_deliveries')
+    .select('id,subscriber_email,attempt_count')
+    .eq('publication_id', publication.id)
+    .in('status', ['pending', 'failed'])
+    .order('created_at')
+    .limit(announcementBatchSize)
+
+  if (deliveriesError) {
+    console.error('Loading pending publication emails failed:', deliveriesError.message)
+    return { sent: 0, failed: 1, pending: 0, skipped: false }
+  }
+
+  const recipientEmails = [...new Set(deliveries.map((delivery) => delivery.subscriber_email))]
+  const { data: subscribers, error: activeSubscriberError } = recipientEmails.length
+    ? await supabase
+        .from('newsletter_subscribers')
+        .select('email,unsubscribe_token')
+        .in('email', recipientEmails)
+        .not('confirmed_at', 'is', null)
+        .is('unsubscribed_at', null)
+    : { data: [], error: null }
+
+  if (activeSubscriberError) {
+    console.error('Loading publication email preferences failed:', activeSubscriberError.message)
+    return { sent: 0, failed: 1, pending: deliveries.length, skipped: false }
+  }
+
+  const subscribersByEmail = new Map(
+    (subscribers ?? []).map((subscriber) => [subscriber.email, subscriber]),
+  )
+  let sent = 0
+  let failed = 0
+
+  for (const delivery of deliveries) {
+    const subscriber = subscribersByEmail.get(delivery.subscriber_email)
+    if (!subscriber) {
+      const { error } = await supabase
+        .from('newsletter_publication_deliveries')
+        .update({ status: 'skipped', last_error: null })
+        .eq('id', delivery.id)
+      if (error) {
+        console.error('Marking publication email as skipped failed:', error.message)
+        failed += 1
+      }
+      continue
+    }
+
+    const { error: attemptError } = await supabase
+      .from('newsletter_publication_deliveries')
+      .update({ attempt_count: delivery.attempt_count + 1, last_error: null })
+      .eq('id', delivery.id)
+      .in('status', ['pending', 'failed'])
+
+    if (attemptError) {
+      console.error('Recording publication email attempt failed:', attemptError.message)
+      failed += 1
+      continue
+    }
+
+    const result = await sendPublicationAnnouncement(
+      subscriber.email,
+      subscriber.unsubscribe_token,
+      publication,
+      `newsletter-publication/${delivery.id}`,
+    )
+    const { error: updateError } = await supabase
+      .from('newsletter_publication_deliveries')
+      .update(
+        result.error
+          ? { status: 'failed', last_error: result.error.slice(0, 1000) }
+          : {
+              status: 'sent',
+              resend_email_id: result.id,
+              last_error: null,
+              sent_at: new Date().toISOString(),
+            },
+      )
+      .eq('id', delivery.id)
+
+    if (updateError) {
+      console.error('Updating publication email delivery failed:', updateError.message)
+      failed += 1
+    } else if (result.error) {
+      console.error(`Publication email to ${subscriber.email} failed:`, result.error)
+      failed += 1
+    } else {
+      sent += 1
+    }
+  }
+
+  const { data: remaining, error: remainingError } = await supabase
+    .from('newsletter_publication_deliveries')
+    .select('status')
+    .eq('publication_id', publication.id)
+    .in('status', ['pending', 'failed'])
+
+  if (remainingError) {
+    console.error('Checking publication email delivery status failed:', remainingError.message)
+    return { sent, failed: failed + 1, pending: 0, skipped: false }
+  }
+
+  return {
+    sent,
+    failed,
+    pending: remaining?.length ?? 0,
+    skipped: false,
+  }
 }
 
 async function requireEditor() {
@@ -159,7 +321,9 @@ export async function createPublicationUploadUrl(input: {
   filename: string
   contentType: string
   size: number
-}): Promise<{ path: string; token: string } | { error: 'invalid-file' | 'file-too-large' | 'upload-failed' }> {
+}): Promise<
+  { path: string; token: string } | { error: 'invalid-file' | 'file-too-large' | 'upload-failed' }
+> {
   const supabase = await requireEditor()
   if (!input || typeof input !== 'object') return { error: 'invalid-file' }
   const { kind, filename, contentType, size } = input
@@ -201,9 +365,7 @@ export async function cleanupPublicationUploads(paths: string[]) {
   const supabase = await requireEditor()
   if (
     !Array.isArray(paths) ||
-    !paths.every(
-      (path) => typeof path === 'string' && publicationUploadPathPattern.test(path),
-    )
+    !paths.every((path) => typeof path === 'string' && publicationUploadPathPattern.test(path))
   ) {
     invalid('invalid-file')
   }
@@ -493,8 +655,8 @@ export async function savePublication(formData: FormData) {
     !Number.isSafeInteger(pdfSize) ||
     coverSize < 0 ||
     pdfSize < 0 ||
-    (Boolean(coverPath) !== (coverSize > 0)) ||
-    (Boolean(pdfPath) !== (pdfSize > 0))
+    Boolean(coverPath) !== coverSize > 0 ||
+    Boolean(pdfPath) !== pdfSize > 0
   ) {
     invalid('invalid-file')
   }
@@ -519,11 +681,16 @@ export async function savePublication(formData: FormData) {
     invalid('invalid-publication')
   }
 
-  let existing: { slug: string; cover_path: string; pdf_path: string | null } | null = null
+  let existing: {
+    slug: string
+    cover_path: string
+    pdf_path: string | null
+    status: 'draft' | 'published' | 'archived'
+  } | null = null
   if (id) {
     const { data, error } = await supabase
       .from('publications')
-      .select('slug,cover_path,pdf_path')
+      .select('slug,cover_path,pdf_path,status')
       .eq('id', id)
       .maybeSingle()
     if (error) fail('Loading publication', error.message)
@@ -568,10 +735,46 @@ export async function savePublication(formData: FormData) {
     fail('Saving publication', 'No publication was saved')
   }
 
-  finish('publication-saved', [
+  let notice = 'publication-saved'
+  if (status === 'published' && existing?.status !== 'published') {
+    const announcement = await dispatchPublicationAnnouncement(supabase, {
+      id: result.data.id,
+      title,
+      description,
+      slug,
+    })
+    if (announcement.failed || announcement.pending) {
+      notice = 'publication-email-pending'
+    } else if (announcement.sent) {
+      notice = 'publication-announced'
+    }
+  }
+
+  finish(notice, [
     ...(existing?.slug ? [`/publications/${existing.slug}`] : []),
     `/publications/${slug}`,
   ])
+}
+
+export async function retryPublicationAnnouncement(formData: FormData) {
+  const supabase = await requireEditor()
+  const publicationId = uuid(formData, 'publication_id')
+  const { data: publication, error } = await supabase
+    .from('publications')
+    .select('id,title,description,slug,status')
+    .eq('id', publicationId)
+    .maybeSingle()
+
+  if (error) fail('Loading publication email retry', error.message)
+  if (!publication || publication.status !== 'published') invalid('invalid-publication')
+
+  const result = await dispatchPublicationAnnouncement(supabase, publication)
+  finish(
+    result.failed || result.pending
+      ? 'publication-email-pending'
+      : 'publication-announcement-retried',
+    [`/publications/${publication.slug}`],
+  )
 }
 
 export async function addReference(formData: FormData) {

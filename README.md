@@ -38,6 +38,27 @@ Vercel detects the Next.js app and runs its production build. Set
 `NEXT_PUBLIC_SITE_URL` to the canonical public URL if you use a custom domain;
 otherwise Vercel's deployment URL is used for metadata.
 
+## Newsletter email
+
+Newsletter subscriptions and announcement delivery status are stored in the
+existing Supabase project. Resend sends double-opt-in confirmation messages and
+announcements when a publication is first published. Editors can retry pending
+or failed announcements from `/editor`; preview deployments do not send
+publication announcements.
+
+Before enabling this feature:
+
+1. Review and apply `supabase/migrations/20261213220000_newsletter_resend.sql`
+   to the existing Supabase project. It is not applied automatically by the
+   app or deployment. Existing active subscribers are marked confirmed by this
+   migration; unsubscribed records are preserved.
+2. Set `RESEND_API_KEY` and `RESEND_FROM_EMAIL` in local environment settings
+   and Vercel. The sender must use the verified Resend domain.
+3. Set `NEXT_PUBLIC_SITE_URL` to the canonical site origin so confirmation,
+   publication, and unsubscribe links point to the correct domain.
+
+Never put the Resend API key in client-side code or commit it to the repository.
+
 ## Main routes
 
 - `/` — home page
@@ -58,9 +79,10 @@ The app connects to the existing Supabase schema and private
 from the editor to Supabase Storage using short-lived, editor-authorized signed
 upload URLs; they do not pass through Vercel Functions. Public readers use
 signed download URLs.
-Do not apply a new schema migration or create a second database for this app.
-The root `migration-file.txt`, `question-submissions.txt`, and
-`storage-object.txt` files are supplied schema snapshots, not SQL migrations.
+Do not create a second database or apply unreviewed migrations. The newsletter
+migration above is part of the email integration and requires explicit review
+before it is applied to the live project. Schema snapshots, where present, are
+not SQL migrations.
 
 ## Project structure
 
