@@ -15,8 +15,16 @@ export const metadata: Metadata = {
   metadataBase: new URL(siteUrl),
   title,
   description,
-  icons: { icon: '/favicon.svg' },
-  openGraph: { title, description },
+  icons: {
+    icon: [{ url: '/brand-assets/icon-emblem.svg', type: 'image/svg+xml' }, { url: '/brand-assets/icon-emblem-512.png', type: 'image/png', sizes: '512x512' }],
+    apple: '/brand-assets/apple-touch-icon.png',
+  },
+  openGraph: {
+    title,
+    description,
+    images: [{ url: '/brand-assets/og-image.png', width: 1200, height: 630, alt: 'The Why Series' }],
+  },
+  twitter: { card: 'summary_large_image', title, description, images: ['/brand-assets/og-image.png'] },
 }
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {

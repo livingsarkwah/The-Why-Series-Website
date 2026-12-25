@@ -1,3 +1,4 @@
+import Image from 'next/image'
 import Link from 'next/link'
 import { notFound } from 'next/navigation'
 import { PublicationReader } from '@/components/PublicationReader'
@@ -136,7 +137,10 @@ export default async function PublicationDetailPage({
       )}
 
       <section className="publication-note">
-        <p className="eyebrow">Editorial note</p>
+        <div className="publication-note-mark">
+          <Image src="/brand-assets/emblem-green.svg" alt="" width={234} height={258} />
+          <p className="eyebrow">Editorial note</p>
+        </div>
         <h2>Designed elsewhere.<br /><em>Preserved here.</em></h2>
         <p>
           Read the publication as a continuous editorial article, with its separately uploaded

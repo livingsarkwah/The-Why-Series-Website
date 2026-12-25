@@ -1,5 +1,6 @@
 'use client'
 
+import Image from 'next/image'
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
 import { useState } from 'react'
@@ -20,8 +21,7 @@ export function SiteHeader() {
   return (
     <header className="site-header">
       <Link href="/" className="brand" aria-label="The Why Series home" onClick={() => setOpen(false)}>
-        <span className="brand-mark">WHY</span>
-        <span className="brand-copy">THE<br />SERIES</span>
+        <Image className="brand-logo" src="/brand-assets/logo-horizontal-green.svg" alt="The Why Series" width={548} height={234} priority />
       </Link>
       <button className="menu-button" onClick={() => setOpen(!open)} aria-expanded={open} aria-controls="site-nav">
         <span>{open ? 'Close' : 'Menu'}</span>

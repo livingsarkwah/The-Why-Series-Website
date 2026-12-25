@@ -1,5 +1,6 @@
 'use client'
 
+import Image from 'next/image'
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
 
@@ -10,7 +11,7 @@ export function SiteFooter() {
   return (
     <footer className="site-footer">
       <div className="footer-lead">
-        <p className="eyebrow light">The Why Series</p>
+        <Image className="footer-logo" src="/brand-assets/logo-horizontal-paper.svg" alt="The Why Series" width={548} height={234} />
         <h2>Understanding Islam,<br /><em>one question at a time.</em></h2>
       </div>
       <div className="footer-links">

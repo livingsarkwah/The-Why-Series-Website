@@ -1,3 +1,4 @@
+import Image from 'next/image'
 import Link from 'next/link'
 import { redirect } from 'next/navigation'
 import {
@@ -330,12 +331,7 @@ export default async function EditorialStudioPage({
     <main className="editor-shell">
       <header className="editor-topbar">
         <Link href="/" className="brand" aria-label="The Why Series home">
-          <span className="brand-mark">WHY</span>
-          <span className="brand-copy">
-            THE
-            <br />
-            SERIES
-          </span>
+          <Image className="brand-logo" src="/brand-assets/logo-horizontal-green.svg" alt="The Why Series" width={548} height={234} />
         </Link>
         <nav aria-label="Editorial sections">
           <a href="#inbox">Inbox</a>

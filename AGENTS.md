@@ -35,6 +35,9 @@ application; do not reintroduce their packages, routes, or build scripts.
 - Keep Supabase signed file URLs unoptimized with the existing
   `SignedPublicationImage` component; do not expose private storage objects.
 - Use the built-in Next.js image loader for local assets.
+- Approved logo files live in `public/brand-assets/`. Use them as supplied;
+  do not redraw, recolour or crop them. Emails load
+  `email-logo-horizontal-paper-on-green.png` from the public site URL.
 - Keep route-specific behavior in the App Router and preserve the existing
   page UI unless the request calls for a change.
 
