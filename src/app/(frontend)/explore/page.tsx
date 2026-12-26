@@ -1,3 +1,5 @@
+import { PageOpening, PageTransition } from '@/components/Editorial'
+import { pictures } from '@/lib/pictures'
 import { ExploreArchive } from '@/components/ExploreArchive'
 import { QuestionForm } from '@/components/Forms'
 import { getCategories, getQuestionPage } from '@/lib/content'
@@ -20,12 +22,14 @@ export default async function ExplorePage({
     getQuestionPage({ page, categorySlug, query }),
   ])
   return (
+    <PageTransition>
     <main>
-      <section className="page-intro wrap">
-        <h1>Questions are where we begin</h1>
-        <p className="tws-lead">Browse the questions shaping our editorial work. Some lead to finished publications; others are still being researched.</p>
-        <p className="meta">{result.total} approved {result.total === 1 ? 'question' : 'questions'}{categorySlug || query ? ' match your filters' : ' so far'}</p>
-      </section>
+      <PageOpening
+        lines={['Questions are', 'where we begin']}
+        lead="Browse the questions shaping our editorial work. Some lead to finished publications; others are still being researched."
+        meta={<>{result.total} approved {result.total === 1 ? 'question' : 'questions'}{categorySlug || query ? ' match your filters' : ' so far'}</>}
+        picture={pictures.rug}
+      />
       <section className="archive wrap"><ExploreArchive categories={categories} result={result} categorySlug={categorySlug} query={query} /></section>
       <section id="ask" className="split">
         <div className="tws-inverse tws-textured stack">
@@ -35,5 +39,6 @@ export default async function ExplorePage({
         <div className="split-form"><QuestionForm /></div>
       </section>
     </main>
+    </PageTransition>
   )
 }

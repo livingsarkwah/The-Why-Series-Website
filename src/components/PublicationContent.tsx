@@ -107,7 +107,7 @@ function renderBlock(block: Block, index: number) {
       )
     case 'Pull quote':
       return (
-        <figure className="content-pull-quote" key={key}>
+        <figure className="content-pull-quote" key={key} data-reveal="">
           <blockquote>{text}</blockquote>
           {asText(block, 'source') && <figcaption>{asText(block, 'source')}</figcaption>}
           {copyText(block, ['text', 'source']) && (

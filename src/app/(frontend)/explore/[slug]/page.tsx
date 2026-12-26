@@ -1,5 +1,7 @@
 import Link from 'next/link'
 import { notFound } from 'next/navigation'
+import { PageTransition, Photo } from '@/components/Editorial'
+import { categoryPicture } from '@/lib/pictures'
 import { getQuestion, getRelatedQuestions } from '@/lib/content'
 
 export const dynamic = 'force-dynamic'
@@ -14,12 +16,18 @@ export default async function QuestionDetailPage({ params }: PageProps<'/explore
   const category = question.category
   const publication = question.relatedPublication
   return (
+    <PageTransition>
     <main>
       <article className="question-detail wrap">
         <Link href="/explore" className="back-link">All questions</Link>
-        <h1>{question.title}</h1>
-        <p className="meta">{category?.name ?? 'Question'}</p>
-        <p className="tws-lead">{question.introduction}</p>
+        <div className="question-spread">
+          <div className="stack">
+            <h1>{question.title}</h1>
+            <p className="meta">{category?.name ?? 'Question'}</p>
+            <p className="tws-lead">{question.introduction}</p>
+          </div>
+          <Photo picture={categoryPicture(category?.name)} sizes="(max-width: 760px) 100vw, 35vw" priority />
+        </div>
         {publication ? (
           <aside className="answer-status tws-inverse stack">
             <h2>{publication.title}</h2>
@@ -40,7 +48,7 @@ export default async function QuestionDetailPage({ params }: PageProps<'/explore
             <div className="section-heading"><h2>Related questions</h2></div>
             <ul className="ruled-list row-list">
               {related.map((item) => (
-                <li key={item.id}>
+                <li key={item.id} data-reveal="">
                   <Link href={`/explore/${item.slug}`}><span className="meta">{item.category?.name ?? category?.name ?? 'Question'}</span><span className="row-title">{item.title}</span></Link>
                 </li>
               ))}
@@ -49,5 +57,6 @@ export default async function QuestionDetailPage({ params }: PageProps<'/explore
         </section>
       )}
     </main>
+    </PageTransition>
   )
 }

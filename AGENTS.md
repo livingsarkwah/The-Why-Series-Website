@@ -38,7 +38,7 @@ application; do not reintroduce their packages, routes, or build scripts.
 - Approved website logos live in `public/brand/logos/`. Use them as supplied; do
   not redraw, recolour or crop them. Emails load
   `public/brand-assets/email-logo-horizontal-paper-on-green.png` from the
-  public site URL, so keep that file.
+  public site URL, so keep that file and the `email-*.png` headline pictures.
 - Brand colours, type, spacing and base styles live in
   `src/app/(frontend)/brand/` and are imported by `styles.css`. Use those
   variables; do not add new colours or fonts. The site follows the visitor's
@@ -47,6 +47,12 @@ application; do not reintroduce their packages, routes, or build scripts.
 - Write headings in sentence case with no italic or coloured accent words, no
   small capital labels above headings, and no section numbers. Corners are
   square; group with space and rules instead of cards or shadows.
+- The site is meant to read like an illustrated magazine: keep photographs,
+  scroll reveals and page transitions. Layouts and motion live in
+  `editorial.css`, `Editorial.tsx` and `Motion.tsx`. Content must stay visible
+  without JavaScript and with reduced motion.
+- Site pictures are registered in `src/lib/pictures.ts` with alt text and
+  credits. Three are temporary placeholders, marked there.
 - Keep route-specific behavior in the App Router and preserve the existing
   page UI unless the request calls for a change.
 

@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation'
 import { useEffect, useState } from 'react'
 import type { FormEvent } from 'react'
 import { ArchivePagination } from '@/components/ArchivePagination'
+import { CoverTransition } from '@/components/Editorial'
 import { SignedPublicationImage } from '@/components/SignedPublicationImage'
 import type { Category, PageResult, Publication } from '@/lib/supabase/database.types'
 
@@ -50,13 +51,13 @@ export function PublicationsArchive({
       <div className="publication-grid">
         {result.items.map((item, index) => (
           <article className={index === 0 ? 'publication-card feature' : 'publication-card'} key={item.id}>
-            <Link href={`/publications/${item.slug}`} className="cover" aria-label={`Open ${item.title}`}>
-              <SignedPublicationImage
+            <Link href={`/publications/${item.slug}`} className="issue" aria-label={`Open ${item.title}`}>
+              <CoverTransition id={item.id}><span className="cover"><SignedPublicationImage
                 cover
                 src={item.coverUrl}
                 alt={`${item.title} cover`}
                 sizes="(max-width: 900px) 90vw, 45vw"
-              />
+              /></span></CoverTransition>
             </Link>
             <div><h2>{item.title}</h2><p className="meta">{[item.issue_number, item.category?.name, `${item.reading_time} min read`].filter(Boolean).join(' · ')}</p><p>{item.description}</p><Link href={`/publications/${item.slug}`}>Read publication</Link></div>
           </article>

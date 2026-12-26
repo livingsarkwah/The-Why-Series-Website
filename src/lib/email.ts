@@ -88,7 +88,7 @@ export function sendNewsletterConfirmation(email: string, token: string) {
     idempotencyKey: `newsletter-confirmation/${token}`,
     text: [
       'THE WHY SERIES',
-      'Understanding Islam, One Question at a Time.',
+      'Understanding Islam, one question at a time.',
       '',
       'Thank you for your interest in thoughtful questions and careful learning.',
       '',

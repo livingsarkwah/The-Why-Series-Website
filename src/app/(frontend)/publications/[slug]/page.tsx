@@ -1,5 +1,6 @@
 import Link from 'next/link'
 import { notFound } from 'next/navigation'
+import { CoverTransition, PageTransition } from '@/components/Editorial'
 import { PublicationReader } from '@/components/PublicationReader'
 import { SignedPublicationImage } from '@/components/SignedPublicationImage'
 import { getPublication } from '@/lib/content'
@@ -32,6 +33,7 @@ export default async function PublicationDetailPage({
   const category = publication.category?.name ?? ''
 
   return (
+    <PageTransition>
     <main>
       <section className="publication-hero tws-inverse tws-textured">
         <div className="wrap">
@@ -64,7 +66,8 @@ export default async function PublicationDetailPage({
                 )}
               </div>
             </div>
-            <div className="cover">
+            <div className="issue">
+              <CoverTransition id={publication.id}><div className="cover">
               <SignedPublicationImage
                 cover
                 src={publication.coverUrl}
@@ -72,6 +75,7 @@ export default async function PublicationDetailPage({
                 priority
                 sizes="(max-width: 760px) 85vw, 35vw"
               />
+              </div></CoverTransition>
             </div>
           </div>
         </div>
@@ -116,7 +120,7 @@ export default async function PublicationDetailPage({
             <div className="section-heading"><h2>Related publications</h2></div>
             <div className="related-grid">
               {publication.relatedPublications.map((related) => (
-                <Link href={`/publications/${related.slug}`} key={related.id}>
+                <Link href={`/publications/${related.slug}`} key={related.id} data-reveal="">
                   <span className="cover">
                     <SignedPublicationImage
                       cover
@@ -141,5 +145,6 @@ export default async function PublicationDetailPage({
         </p>
       </section>
     </main>
+    </PageTransition>
   )
 }

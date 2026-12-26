@@ -1,3 +1,5 @@
+import { PageOpening, PageTransition } from '@/components/Editorial'
+import { pictures } from '@/lib/pictures'
 import { ContactForm } from '@/components/Forms'
 import Link from 'next/link'
 
@@ -5,11 +7,13 @@ export const metadata = { title: 'Contact' }
 
 export default function ContactPage() {
   return (
+    <PageTransition>
     <main>
-      <section className="page-intro wrap">
-        <h1>Let&apos;s continue the conversation</h1>
-        <p className="tws-lead">For editorial enquiries, publication access, collaboration ideas or general messages, write to the team here.</p>
-      </section>
+      <PageOpening
+        lines={['Let\u2019s continue', 'the conversation']}
+        lead="For editorial enquiries, publication access, collaboration ideas or general messages, write to the team here."
+        picture={pictures.spandrel}
+      />
       <section className="split">
         <div className="tws-inverse tws-textured stack">
           <h2>Have a question about Islam?</h2>
@@ -19,5 +23,6 @@ export default function ContactPage() {
         <div className="split-form"><ContactForm /></div>
       </section>
     </main>
+    </PageTransition>
   )
 }

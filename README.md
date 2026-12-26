@@ -45,6 +45,11 @@ base styles are in `src/app/(frontend)/brand/`; page styles are in
 `src/app/(frontend)/styles.css`. Aesthetic is a commercial font: the licence
 must cover web use.
 
+Site pictures are listed in `src/lib/pictures.ts`. To replace a placeholder, swap
+the file in `public/images/` and update its description there. Pictures in
+`public/images/collection/` are public-domain (CC0) works from the Cleveland
+Museum of Art. Page layouts and motion are in `editorial.css`.
+
 ## Newsletter email
 
 Newsletter subscriptions and announcement delivery status are stored in the
@@ -72,6 +77,11 @@ For a local, send-free preview, run `pnpm dev` and open
 publication. The preview route is available only in development. Announcement
 cover images are served on demand for published publications; the private
 Storage URL is signed and fetched server-side rather than embedded in email.
+
+The two email headlines are pictures (`email-welcome.png` and
+`email-new-publication.png` in `public/brand-assets/`), because email apps do not
+load the Aesthetic font. If you change a headline, replace its picture and the
+matching text in `src/lib/email-templates.ts`.
 
 ## Main routes
 

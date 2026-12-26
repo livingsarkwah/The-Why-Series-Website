@@ -1,3 +1,5 @@
+import { PageOpening, PageTransition } from '@/components/Editorial'
+import { pictures } from '@/lib/pictures'
 import { PublicationsArchive } from '@/components/PublicationsArchive'
 import { getCategories, getPublicationPage } from '@/lib/content'
 
@@ -19,12 +21,15 @@ export default async function PublicationsPage({
     getPublicationPage({ page, categorySlug, query }),
   ])
   return (
+    <PageTransition>
     <main>
-      <section className="page-intro wrap">
-        <h1>Research made for reading</h1>
-        <p className="tws-lead">Read each completed issue here in the browser, or download the designed PDF.</p>
-      </section>
+      <PageOpening
+        lines={['Research made', 'for reading']}
+        lead="Read each completed issue here in the browser, or download the designed PDF."
+        picture={pictures.binding}
+      />
       <section className="archive wrap"><PublicationsArchive categories={categories} result={result} categorySlug={categorySlug} query={query} /></section>
     </main>
+    </PageTransition>
   )
 }
