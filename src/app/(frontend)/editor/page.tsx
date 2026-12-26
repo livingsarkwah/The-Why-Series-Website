@@ -1,4 +1,4 @@
-import Image from 'next/image'
+import { SiteLogo } from '@/components/SiteLogo'
 import Link from 'next/link'
 import { redirect } from 'next/navigation'
 import {
@@ -164,7 +164,7 @@ function Checkbox({ name, label, checked }: { name: string; label: string; check
 
 function SaveButton({ children = 'Save changes' }: { children?: string }) {
   return (
-    <button type="submit" className="button lime">
+    <button type="submit" className="tws-button">
       {children}
     </button>
   )
@@ -330,8 +330,8 @@ export default async function EditorialStudioPage({
   return (
     <main className="editor-shell">
       <header className="editor-topbar">
-        <Link href="/" className="brand" aria-label="The Why Series home">
-          <Image className="brand-logo" src="/brand-assets/logo-horizontal-green.svg" alt="The Why Series" width={548} height={234} />
+        <Link href="/" className="site-logo" aria-label="The Why Series home">
+          <SiteLogo />
         </Link>
         <nav aria-label="Editorial sections">
           <a href="#inbox">Inbox</a>
@@ -352,7 +352,7 @@ export default async function EditorialStudioPage({
         <h1>
           Editorial
           <br />
-          <em>studio.</em>
+          studio
         </h1>
         <p>Manage the public archive, review submissions, and edit publication content.</p>
       </section>

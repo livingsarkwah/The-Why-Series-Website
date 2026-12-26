@@ -9,28 +9,29 @@ export function SiteFooter() {
   if (pathname.startsWith('/editor')) return null
 
   return (
-    <footer className="site-footer">
-      <div className="footer-lead">
-        <Image className="footer-logo" src="/brand-assets/logo-horizontal-paper.svg" alt="The Why Series" width={548} height={234} />
-        <h2>Understanding Islam,<br /><em>one question at a time.</em></h2>
-      </div>
-      <div className="footer-links">
-        <div>
-          <p className="footer-label">Navigate</p>
-          <Link href="/explore">Explore questions</Link>
-          <Link href="/publications">Publications</Link>
-          <Link href="/about">About</Link>
+    <footer className="site-footer tws-inverse tws-textured">
+      <div className="wrap">
+        <div className="footer-main">
+          <div>
+            <Link href="/" className="site-logo" aria-label="The Why Series home">
+              <Image src="/brand/logos/primary-horizontal-paper-gold.svg" alt="" width={548} height={234} loading="eager" />
+            </Link>
+            <p className="tws-statement">Understanding Islam, one question at a time.</p>
+          </div>
+          <nav aria-label="Footer navigation">
+            <ul className="footer-links">
+              <li><Link href="/explore">Explore questions</Link></li>
+              <li><Link href="/publications">Publications</Link></li>
+              <li><Link href="/about">About</Link></li>
+              <li><Link href="/explore#ask">Ask a question</Link></li>
+              <li><Link href="/contact">Contact</Link></li>
+            </ul>
+          </nav>
         </div>
-        <div>
-          <p className="footer-label">Editorial</p>
-          <Link href="/explore#ask">Ask a question</Link>
-          <Link href="/contact">Contact</Link>
-          {/* <Link href="/editor">Editorial studio</Link> */}
+        <div className="footer-base">
+          <p>© THE WHY SERIES</p>
+          <p>Questions are not answers. Only reviewed publications represent completed editorial work.</p>
         </div>
-      </div>
-      <div className="footer-base">
-        <p>© THE WHY SERIES</p>
-        <p>Questions are not answers. Only reviewed publications represent completed editorial work.</p>
       </div>
     </footer>
   )

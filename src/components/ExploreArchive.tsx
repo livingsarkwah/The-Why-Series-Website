@@ -38,23 +38,22 @@ export function ExploreArchive({
   return (
     <>
       <form className="archive-tools" onSubmit={search}>
-        <label className="search-box"><span>Search the questions</span><input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Try “prayer” or “history”" /></label>
-        <button className="button lime" type="submit">Search</button>
+        <div className="tws-field"><label htmlFor="question-search">Search the questions</label><input id="question-search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Try “prayer” or “history”" /></div>
+        <button className="tws-button" type="submit">Search</button>
         <button className="clear-filter" type="button" onClick={() => { setQuery(''); navigate(undefined, '') }}>Clear filters</button>
       </form>
-      <div className="category-strip" role="group" aria-label="Filter by category">
-        <button className={!categorySlug ? 'selected' : ''} onClick={() => navigate(undefined, query)}>All questions</button>
-        {categories.map((item) => <button key={item.id} className={categorySlug === item.slug ? 'selected' : ''} onClick={() => navigate(item.slug, query)}>{item.name}</button>)}
+      <div className="category-filter" role="group" aria-label="Filter by category">
+        <button type="button" aria-pressed={!categorySlug} onClick={() => navigate(undefined, query)}>All questions</button>
+        {categories.map((item) => <button key={item.id} type="button" aria-pressed={categorySlug === item.slug} onClick={() => navigate(item.slug, query)}>{item.name}</button>)}
       </div>
-      <div className="question-list">
-        {result.items.map((item, index) => {
+      <div className="ruled-list row-list">
+        {result.items.map((item) => {
           const cat = item.category?.name ?? 'Question'
           const hasPublication = Boolean(item.relatedPublication)
           return (
             <Link href={`/explore/${item.slug}`} className="question-row" key={item.id}>
-              <span className="question-number">{String((result.page - 1) * result.pageSize + index + 1).padStart(2, '0')}</span>
-              <div><p className="question-meta">{cat} {hasPublication && <b>Answer published</b>}</p><h2>{item.title}</h2><p>{item.introduction}</p></div>
-              <span className="row-arrow" aria-hidden="true">↗</span>
+              <p className="meta">{cat} {hasPublication && <span className="answered">Answer published</span>}</p>
+              <div><h2 className="row-title">{item.title}</h2><p>{item.introduction}</p></div>
             </Link>
           )
         })}

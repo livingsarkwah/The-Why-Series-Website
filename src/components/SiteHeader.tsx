@@ -1,9 +1,9 @@
 'use client'
 
-import Image from 'next/image'
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
 import { useState } from 'react'
+import { SiteLogo } from '@/components/SiteLogo'
 
 const links = [
   ['Home', '/'],
@@ -20,26 +20,27 @@ export function SiteHeader() {
 
   return (
     <header className="site-header">
-      <Link href="/" className="brand" aria-label="The Why Series home" onClick={() => setOpen(false)}>
-        <Image className="brand-logo" src="/brand-assets/logo-horizontal-green.svg" alt="The Why Series" width={548} height={234} priority />
-      </Link>
-      <button className="menu-button" onClick={() => setOpen(!open)} aria-expanded={open} aria-controls="site-nav">
-        <span>{open ? 'Close' : 'Menu'}</span>
-        <i aria-hidden="true" />
-      </button>
-      <nav id="site-nav" className={open ? 'site-nav is-open' : 'site-nav'} aria-label="Primary navigation">
-        {links.map(([label, href]) => (
-          <Link
-            key={href}
-            href={href}
-            className={pathname === href || (href !== '/' && pathname.startsWith(href)) ? 'active' : ''}
-            onClick={() => setOpen(false)}
-          >
-            {label}
-          </Link>
-        ))}
-        <Link href="/explore#ask" className="nav-ask" onClick={() => setOpen(false)}>Ask a question</Link>
-      </nav>
+      <div className="wrap">
+        <Link href="/" className="site-logo" aria-label="The Why Series home" onClick={() => setOpen(false)}>
+          <SiteLogo />
+        </Link>
+        <button className="menu-button" onClick={() => setOpen(!open)} aria-expanded={open} aria-controls="site-nav">
+          {open ? 'Close' : 'Menu'}
+        </button>
+        <nav id="site-nav" className={open ? 'site-nav is-open' : 'site-nav'} aria-label="Primary navigation">
+          {links.map(([label, href]) => (
+            <Link
+              key={href}
+              href={href}
+              aria-current={pathname === href || (href !== '/' && pathname.startsWith(href)) ? 'page' : undefined}
+              onClick={() => setOpen(false)}
+            >
+              {label}
+            </Link>
+          ))}
+          <Link href="/explore#ask" className="tws-button" onClick={() => setOpen(false)}>Ask a question</Link>
+        </nav>
+      </div>
     </header>
   )
 }

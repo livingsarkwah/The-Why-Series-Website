@@ -15,32 +15,54 @@ function Status({ state }: { state: FormState }) {
   return <p className={`form-status ${state.status}`} role="status">{state.message}</p>
 }
 
+function Field({
+  id,
+  name = id,
+  label,
+  optional = false,
+  hint,
+  error,
+  full = false,
+  rows,
+  ...input
+}: {
+  id: string
+  name?: string
+  label: string
+  optional?: boolean
+  hint?: string
+  error?: string
+  full?: boolean
+  rows?: number
+  type?: string
+  required?: boolean
+  maxLength?: number
+  autoComplete?: string
+}) {
+  const describedBy = [hint && `${id}-hint`, error && `${id}-error`].filter(Boolean).join(' ') || undefined
+  const props = { id, name, 'aria-invalid': error ? true : undefined, 'aria-describedby': describedBy, ...input }
+  return (
+    <div className={full ? 'tws-field full' : 'tws-field'}>
+      <label htmlFor={id}>{label}{optional && <span className="optional"> (optional)</span>}</label>
+      {rows ? <textarea rows={rows} {...props} /> : <input {...props} />}
+      {hint && <p className="tws-hint" id={`${id}-hint`}>{hint}</p>}
+      {error && <p className="field-error" id={`${id}-error`}>Error: {error}</p>}
+    </div>
+  )
+}
+
 export function QuestionForm() {
   const [state, action, pending] = useActionState(submitQuestion, initialState)
   return (
     <form action={action} className="editorial-form">
-      <div className="field full">
-        <label htmlFor="question">Your question *</label>
-        <textarea id="question" name="question" rows={3} maxLength={1200} required aria-describedby={state.errors?.question ? 'question-error' : undefined} />
-        {state.errors?.question && <small id="question-error">{state.errors.question}</small>}
-      </div>
-      <div className="field full">
-        <label htmlFor="context">Why are you asking? <span>Optional</span></label>
-        <textarea id="context" name="context" rows={4} />
-      </div>
-      <div className="field">
-        <label htmlFor="name">Name <span>Optional</span></label>
-        <input id="name" name="name" autoComplete="name" />
-      </div>
-      <div className="field">
-        <label htmlFor="email">Email <span>Optional</span></label>
-        <input id="email" name="email" type="email" autoComplete="email" />
-        {state.errors?.email && <small>{state.errors.email}</small>}
-      </div>
+      <Field id="question" label="Your question" hint="Write it the way you would say it. Up to 1,200 characters." rows={3} maxLength={1200} required full error={state.errors?.question} />
+      <Field id="context" label="Why are you asking?" hint="A little background helps us understand what you want to know." optional rows={4} full error={state.errors?.context} />
+      <Field id="name" label="Name" optional autoComplete="name" error={state.errors?.name} />
+      <Field id="email" label="Email" optional type="email" autoComplete="email" error={state.errors?.email} />
       <input name="website" tabIndex={-1} autoComplete="off" className="honey" aria-hidden="true" />
       <div className="form-foot">
-        <p>Your submission is private and will never be published automatically.</p>
-        <button className="button lime" disabled={pending}>{pending ? 'Sending…' : 'Submit question'}</button>
+        <p className="meta">Your submission is private and will never be published automatically.</p>
+        <button className="tws-button" disabled={pending}>{pending ? 'Sending…' : 'Send your question'}</button>
       </div>
       <Status state={state} />
     </form>
@@ -50,13 +72,16 @@ export function QuestionForm() {
 export function ContactForm() {
   const [state, action, pending] = useActionState(submitContact, initialState)
   return (
-    <form action={action} className="editorial-form contact-form">
-      <div className="field"><label htmlFor="contact-name">Name *</label><input id="contact-name" name="name" required autoComplete="name" />{state.errors?.name && <small>{state.errors.name}</small>}</div>
-      <div className="field"><label htmlFor="contact-email">Email *</label><input id="contact-email" name="email" type="email" required autoComplete="email" />{state.errors?.email && <small>{state.errors.email}</small>}</div>
-      <div className="field full"><label htmlFor="subject">Subject *</label><input id="subject" name="subject" required />{state.errors?.subject && <small>{state.errors.subject}</small>}</div>
-      <div className="field full"><label htmlFor="message">Message *</label><textarea id="message" name="message" rows={7} required />{state.errors?.message && <small>{state.errors.message}</small>}</div>
+    <form action={action} className="editorial-form">
+      <Field id="contact-name" name="name" label="Name" required autoComplete="name" error={state.errors?.name} />
+      <Field id="contact-email" name="email" label="Email" type="email" required autoComplete="email" error={state.errors?.email} />
+      <Field id="subject" label="Subject" required full error={state.errors?.subject} />
+      <Field id="message" label="Message" rows={7} required full error={state.errors?.message} />
       <input name="website" tabIndex={-1} autoComplete="off" className="honey" aria-hidden="true" />
-      <div className="form-foot"><p>Messages are stored privately for the editorial team.</p><button className="button lime" disabled={pending}>{pending ? 'Sending…' : 'Send message'}</button></div>
+      <div className="form-foot">
+        <p className="meta">Messages are stored privately for the editorial team.</p>
+        <button className="tws-button" disabled={pending}>{pending ? 'Sending…' : 'Send message'}</button>
+      </div>
       <Status state={state} />
     </form>
   )
@@ -64,21 +89,23 @@ export function ContactForm() {
 
 export function NewsletterForm() {
   const [state, action, pending] = useActionState(subscribeNewsletter, initialState)
+  const failed = state.status === 'error'
 
   return (
-    <form action={action} className="newsletter-form">
+    <form action={action} className="tws-field">
       <label htmlFor="newsletter-email">Email address</label>
-      <div className="newsletter-input-row">
+      <div className="newsletter-row">
         <input
           id="newsletter-email"
           name="newsletter-email"
           type="email"
           autoComplete="email"
           maxLength={254}
-          placeholder="you@example.com"
           required
+          aria-invalid={failed ? true : undefined}
+          aria-describedby="newsletter-feedback"
         />
-        <button className="button lime" type="submit" disabled={pending}>
+        <button className="tws-button" type="submit" disabled={pending}>
           {pending ? 'Subscribing…' : 'Subscribe'}
         </button>
       </div>
@@ -89,8 +116,8 @@ export function NewsletterForm() {
         className="honey"
         aria-hidden="true"
       />
-      <p className="newsletter-feedback" role={state.status === 'error' ? 'alert' : 'status'}>
-        {state.message || 'Updates about new publications and questions worth exploring.'}
+      <p id="newsletter-feedback" className={failed ? 'field-error' : 'tws-hint'} role={failed ? 'alert' : 'status'}>
+        {state.message ? (failed ? `Error: ${state.message}` : state.message) : 'We will send a link to confirm your address.'}
       </p>
     </form>
   )

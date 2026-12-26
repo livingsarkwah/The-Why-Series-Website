@@ -20,25 +20,20 @@ export default async function ConfirmNewsletterPage({
           : 'Confirm your email address to receive publication announcements.'
 
   return (
-    <main className="page-intro">
-      <p className="eyebrow">Newsletter</p>
-      <h1>
-        Confirm your
-        <br />
-        <em>subscription.</em>
-      </h1>
-      <p>{message}</p>
+    <main className="page-intro wrap">
+      <h1>Confirm your subscription</h1>
+      <p className="tws-lead">{message}</p>
       {validToken && !result && (
         <form action={confirmNewsletter}>
           <input type="hidden" name="token" value={token} />
-          <button className="button lime" type="submit">
+          <button className="tws-button" type="submit">
             Confirm subscription
           </button>
         </form>
       )}
-      <Link className="button lime" href="/">
-        Return to THE WHY SERIES
-      </Link>
+      <div className="button-row">
+        <Link className="tws-button tws-button--secondary" href="/">Return to the home page</Link>
+      </div>
     </main>
   )
 }

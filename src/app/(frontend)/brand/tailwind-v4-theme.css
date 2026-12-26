@@ -1,0 +1,67 @@
+/* THE WHY SERIES · Tailwind CSS v4 theme · v1.0
+   For Tailwind v4 (CSS-first config). In app/globals.css:
+     @import "tailwindcss";
+     @import "./brand/tokens.css";
+     @import "./brand/tailwind-v4-theme.css";
+     @import "./brand/brand.css";
+   Gives classes such as bg-green, text-paper, bg-surface, text-muted,
+   font-display, text-h2, p-section, max-w-container. */
+
+@theme {
+  --color-green: #174D3B;
+  --color-green-950: #0B2A20;
+  --color-green-900: #10241C;
+  --color-green-800: #174D3B;
+  --color-green-700: #1F6650;
+  --color-green-500: #3E9A7E;
+  --color-green-300: #9CC9B8;
+  --color-green-100: #DDEDE6;
+  --color-green-50: #EEF6F2;
+  --color-paper: #F3F0E7;
+  --color-paper-2: #E9E4D6;
+  --color-paper-3: #DED7C4;
+  --color-lime: #D6F36A;
+  --color-gold: #C5A66A;
+  --color-gold-700: #7A5C24;
+  --color-coral: #D66B50;
+  --color-coral-700: #A8462E;
+  --color-ink: #171916;
+  --color-charcoal: #292C29;
+
+  --font-display: var(--font-aesthetic, "Aesthetic"), "Cormorant Garamond", Georgia, serif;
+  --font-sans: var(--font-onest), "Segoe UI", system-ui, sans-serif;
+  --font-arabic: var(--font-amiri), "Noto Naskh Arabic", serif;
+
+  --text-display-xl: clamp(3rem, 2rem + 5vw, 6.5rem);
+  --text-display-xl--line-height: .98;
+  --text-display-l: clamp(2.5rem, 1.7rem + 3.6vw, 4.5rem);
+  --text-display-l--line-height: .98;
+  --text-h2: clamp(2rem, 1.5rem + 2.2vw, 3.25rem);
+  --text-h2--line-height: 1.04;
+  --text-h3: clamp(1.5rem, 1.3rem + .9vw, 2rem);
+  --text-h3--line-height: 1.04;
+  --text-lead: 1.25rem;
+  --text-lead--line-height: 1.5;
+  --text-body: 1.0625rem;
+  --text-body--line-height: 1.6;
+
+  --radius-field: 2px;
+  --spacing-section: clamp(4rem, 3rem + 5vw, 8rem);
+  --container-container: 80rem;
+  --ease-brand: cubic-bezier(.2, .7, .2, 1);
+}
+
+/* Role colours follow the light and dark values in tokens.css. "inline"
+   makes the utilities read tokens.css directly (bg-bg, bg-surface,
+   text-text, text-heading, text-muted, border-rule, bg-primary,
+   text-on-primary), so they switch with the theme. */
+@theme inline {
+  --color-bg: var(--color-bg);
+  --color-surface: var(--color-surface);
+  --color-text: var(--color-text);
+  --color-heading: var(--color-heading);
+  --color-muted: var(--color-muted);
+  --color-rule: var(--color-rule);
+  --color-primary: var(--color-primary);
+  --color-on-primary: var(--color-on-primary);
+}

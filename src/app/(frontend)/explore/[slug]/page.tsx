@@ -15,18 +15,39 @@ export default async function QuestionDetailPage({ params }: PageProps<'/explore
   const publication = question.relatedPublication
   return (
     <main>
-      <article className="question-detail">
-        <Link href="/explore" className="back-link">← All questions</Link>
-        <p className="eyebrow">{category?.name ?? 'Question'} / Editorial question</p>
+      <article className="question-detail wrap">
+        <Link href="/explore" className="back-link">All questions</Link>
         <h1>{question.title}</h1>
-        <p className="question-dek">{question.introduction}</p>
+        <p className="meta">{category?.name ?? 'Question'}</p>
+        <p className="tws-lead">{question.introduction}</p>
         {publication ? (
-          <aside className="answer-status published"><p className="eyebrow light">Complete answer published</p><h2>{publication.title}</h2><p>{publication.description}</p><Link className="button lime" href={`/publications/${publication.slug}`}>Read the publication</Link></aside>
+          <aside className="answer-status tws-inverse stack">
+            <h2>{publication.title}</h2>
+            <p>The complete answer to this question is published.</p>
+            <p>{publication.description}</p>
+            <p><Link className="tws-button" href={`/publications/${publication.slug}`}>Read the answer</Link></p>
+          </aside>
         ) : (
-          <aside className="answer-status"><p className="eyebrow">Editorial status</p><h2>Research in progress.</h2><p>This question does not yet have a completed answer. We do not publish unreviewed responses.</p></aside>
+          <aside className="answer-status stack">
+            <h2>Research in progress</h2>
+            <p>This question does not yet have a completed answer. We do not publish unreviewed responses.</p>
+          </aside>
         )}
       </article>
-      <section className="related-section"><p className="eyebrow">Keep exploring</p><h2>Related questions</h2><div>{related.map((item) => <Link href={`/explore/${item.slug}`} key={item.id}>{item.title}<span>→</span></Link>)}</div></section>
+      {related.length > 0 && (
+        <section className="section section--tint">
+          <div className="wrap">
+            <div className="section-heading"><h2>Related questions</h2></div>
+            <ul className="ruled-list row-list">
+              {related.map((item) => (
+                <li key={item.id}>
+                  <Link href={`/explore/${item.slug}`}><span className="meta">{item.category?.name ?? category?.name ?? 'Question'}</span><span className="row-title">{item.title}</span></Link>
+                </li>
+              ))}
+            </ul>
+          </div>
+        </section>
+      )}
     </main>
   )
 }

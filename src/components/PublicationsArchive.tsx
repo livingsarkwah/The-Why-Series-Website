@@ -38,30 +38,30 @@ export function PublicationsArchive({
 
   return (
     <>
-      <form className="archive-tools on-dark" onSubmit={search}>
-        <label className="search-box"><span>Search publications</span><input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search the library" /></label>
-        <select value={categorySlug ?? 'all'} onChange={(event) => navigate(event.target.value === 'all' ? undefined : event.target.value, query)} aria-label="Filter by category">
+      <form className="archive-tools" onSubmit={search}>
+        <div className="tws-field"><label htmlFor="publication-search">Search publications</label><input id="publication-search" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Title or topic" /></div>
+        <div className="tws-field"><label htmlFor="publication-category">Category</label><select id="publication-category" value={categorySlug ?? 'all'} onChange={(event) => navigate(event.target.value === 'all' ? undefined : event.target.value, query)}>
           <option value="all">All categories</option>
           {categories.map((item) => <option key={item.id} value={item.slug}>{item.name}</option>)}
-        </select>
-        <button className="button lime" type="submit">Search</button>
+        </select></div>
+        <button className="tws-button" type="submit">Search</button>
         <button className="clear-filter" type="button" onClick={() => { setQuery(''); navigate(undefined, '') }}>Clear filters</button>
       </form>
       <div className="publication-grid">
         {result.items.map((item, index) => (
           <article className={index === 0 ? 'publication-card feature' : 'publication-card'} key={item.id}>
-            <Link href={`/publications/${item.slug}`} className="cover-wrap">
+            <Link href={`/publications/${item.slug}`} className="cover" aria-label={`Open ${item.title}`}>
               <SignedPublicationImage
+                cover
                 src={item.coverUrl}
                 alt={`${item.title} cover`}
                 sizes="(max-width: 900px) 90vw, 45vw"
               />
-              <span className="issue-badge">{item.issue_number}</span>
             </Link>
-            <div className="publication-copy"><p className="eyebrow light">{item.category?.name ?? ''} · {item.reading_time} min</p><h2>{item.title}</h2><p>{item.description}</p><Link className="text-link light" href={`/publications/${item.slug}`}>Open publication <span>→</span></Link></div>
+            <div><h2>{item.title}</h2><p className="meta">{[item.issue_number, item.category?.name, `${item.reading_time} min read`].filter(Boolean).join(' · ')}</p><p>{item.description}</p><Link href={`/publications/${item.slug}`}>Read publication</Link></div>
           </article>
         ))}
-        {!result.items.length && <div className="empty-state dark"><h2>No publications found.</h2><p>Clear the filters to browse the complete archive.</p></div>}
+        {!result.items.length && <div className="empty-state"><h2>No publications found.</h2><p>Clear the filters to browse the complete archive.</p></div>}
       </div>
       <ArchivePagination result={result} pathname="/publications" categorySlug={categorySlug} query={initialQuery} />
     </>

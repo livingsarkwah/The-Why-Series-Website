@@ -26,7 +26,7 @@ const uploadFields: UploadField[] = [
 function PublicationSubmitButton({ children }: { children: ReactNode }) {
   const { pending } = useFormStatus()
   return (
-    <button type="submit" className="button lime" disabled={pending}>
+    <button type="submit" className="tws-button" disabled={pending}>
       {pending ? 'Saving…' : children}
     </button>
   )

@@ -237,7 +237,7 @@ export function PublicationFields({
           </label>
           <button
             type="button"
-            className="button lime"
+            className="tws-button"
             onClick={() => {
               const definition = createBlock(newBlockType)
               setBlocks((current) => [
@@ -259,7 +259,7 @@ export function PublicationFields({
           </div>
           <button
             type="button"
-            className="button lime"
+            className="tws-button"
             onClick={() =>
               setContributorRows((current) => [
                 ...current,

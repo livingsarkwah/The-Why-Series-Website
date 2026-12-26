@@ -1,7 +1,7 @@
 import { PublicationsArchive } from '@/components/PublicationsArchive'
 import { getCategories, getPublicationPage } from '@/lib/content'
 
-export const metadata = { title: 'Publications — THE WHY SERIES', description: 'Read completed and reviewed digital publications from THE WHY SERIES.' }
+export const metadata = { title: 'Publications', description: 'Read completed and reviewed digital publications from THE WHY SERIES.' }
 export const dynamic = 'force-dynamic'
 
 export default async function PublicationsPage({
@@ -19,13 +19,12 @@ export default async function PublicationsPage({
     getPublicationPage({ page, categorySlug, query }),
   ])
   return (
-    <main className="publications-page">
-      <section className="page-intro publications-intro">
-        <p className="eyebrow light">Publications / Digital library</p>
-        <h1>Research made<br /><em>for reading.</em></h1>
-        <p>Completed issues preserve their original visual design in a focused digital reader, with downloadable PDFs for every release.</p>
+    <main>
+      <section className="page-intro wrap">
+        <h1>Research made for reading</h1>
+        <p className="tws-lead">Read each completed issue here in the browser, or download the designed PDF.</p>
       </section>
-      <section className="publications-archive"><PublicationsArchive categories={categories} result={result} categorySlug={categorySlug} query={query} /></section>
+      <section className="archive wrap"><PublicationsArchive categories={categories} result={result} categorySlug={categorySlug} query={query} /></section>
     </main>
   )
 }

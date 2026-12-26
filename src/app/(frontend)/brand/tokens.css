@@ -1,0 +1,155 @@
+/* THE WHY SERIES · design tokens · v1.0 · December 2026
+   Import once, at the top of the global stylesheet (app/globals.css).
+   Fonts: --font-display expects the next/font variable from layout.tsx;
+   --font-body and --font-arabic expect next/font variables (see BRAND.md). */
+
+:root {
+  /* Brand colours: the eight anchors. Never change these values. */
+  --tws-green: #174D3B;      /* Series Green: main */
+  --tws-paper: #F3F0E7;      /* Paper / warm ivory: main ground */
+  --tws-lime: #D6F36A;       /* Lime: accent, on dark grounds only */
+  --tws-gold: #C5A66A;       /* Muted Gold: logo centre, formal accents */
+  --tws-coral: #D66B50;      /* Coral: second colour of the emblem on paper */
+  --tws-ink: #171916;        /* Ink: text, dark ground */
+  --tws-charcoal: #292C29;
+  --tws-white: #FFFFFF;
+
+  /* Green scale, built around Series Green (800) */
+  --tws-green-950: #0B2A20;
+  --tws-green-900: #10241C;  /* dark ground behind long reading */
+  --tws-green-800: #174D3B;
+  --tws-green-700: #1F6650;  /* links and success text on paper: 6.0:1 */
+  --tws-green-500: #3E9A7E;
+  --tws-green-300: #9CC9B8;
+  --tws-green-100: #DDEDE6;
+  --tws-green-50:  #EEF6F2;
+
+  /* Paper neutrals */
+  --tws-paper-2: #E9E4D6;    /* second paper tone for blocks */
+  --tws-paper-3: #DED7C4;
+  --tws-rule: #D8D2C1;       /* hairlines and dividers (decorative) */
+  --tws-field-border: #7A8070; /* input borders: 3.6:1 on paper */
+  --tws-muted: #5E655F;      /* secondary text on paper: 5.3:1 */
+
+  /* Text-safe accent shades, for small text on paper */
+  --tws-coral-700: #A8462E;  /* 5.2:1 on paper */
+  --tws-gold-700: #7A5C24;   /* 5.5:1 on paper */
+
+  /* Roles: light theme (default) */
+  --color-bg: var(--tws-paper);
+  --color-bg-2: var(--tws-paper-2);
+  --color-surface: #FAF8F2;
+  --color-text: var(--tws-ink);
+  --color-heading: var(--tws-green);
+  --color-muted: var(--tws-muted);
+  --color-link: var(--tws-green-700);
+  --color-rule: var(--tws-rule);
+  --color-field-border: var(--tws-field-border);
+  --color-focus: var(--tws-green);
+  --color-primary: var(--tws-green);
+  --color-on-primary: var(--tws-paper);
+  --color-accent: var(--tws-coral-700);
+  --color-success: var(--tws-green-700);
+  --color-warning: var(--tws-gold-700);
+  --color-error: var(--tws-coral-700);
+  --color-info: var(--tws-ink);
+
+  /* Inverse blocks (dark bands inside a light page) */
+  --color-inverse-bg: var(--tws-green);
+  --color-inverse-text: var(--tws-paper);
+  --color-inverse-muted: #B9C2BA;   /* 5.3:1 on green */
+  --color-inverse-accent: var(--tws-lime);
+
+  /* Type */
+  --font-display: var(--font-aesthetic, "Aesthetic"), "Cormorant Garamond", Georgia, serif;
+  --font-body: var(--font-onest, "Onest"), "Segoe UI", system-ui, sans-serif;
+  --font-arabic: var(--font-amiri, "Amiri"), "Noto Naskh Arabic", serif;
+
+  --text-display-xl: clamp(3rem, 2rem + 5vw, 6.5rem);   /* home hero */
+  --text-display-l:  clamp(2.5rem, 1.7rem + 3.6vw, 4.5rem);
+  --text-h2: clamp(2rem, 1.5rem + 2.2vw, 3.25rem);
+  --text-h3: clamp(1.5rem, 1.3rem + .9vw, 2rem);
+  --text-h4: 1.25rem;          /* Onest 600, sentence case */
+  --text-lead: 1.25rem;
+  --text-body: 1.0625rem;      /* 17px */
+  --text-small: .9375rem;
+  --text-caption: .8125rem;
+  --text-arabic: 1.5rem;
+
+  --leading-display: .98;
+  --leading-heading: 1.04;
+  --leading-body: 1.6;
+  --leading-arabic: 1.9;
+  --tracking-display: .005em;
+  --measure: 68ch;
+
+  /* Space: 4px base */
+  --space-1: .25rem; --space-2: .5rem; --space-3: .75rem; --space-4: 1rem;
+  --space-5: 1.5rem; --space-6: 2rem; --space-7: 3rem; --space-8: 4rem;
+  --space-9: 6rem; --space-10: 8rem;
+  --gutter: clamp(1rem, .5rem + 2.5vw, 2.5rem);
+  --container: 80rem;            /* 1280px */
+  --section-y: clamp(4rem, 3rem + 5vw, 8rem);
+
+  /* Shape: square corners are part of the brand */
+  --radius-0: 0;
+  --radius-field: 2px;
+  --radius-full: 999px;          /* avatars and the round play button only */
+  --rule-width: 1px;
+  --rule-strong: 3px;
+
+  /* Motion */
+  --ease: cubic-bezier(.2, .7, .2, 1);
+  --dur-1: 160ms; --dur-2: 240ms; --dur-3: 420ms;
+
+  /* Texture strength (see brand.css) */
+  --texture-grain: .06;
+  --texture-dots: .02;
+}
+
+/* Dark theme: same idea at night. Apply with prefers-color-scheme, or with
+   [data-theme="dark"] on <html> if the site has a switch. */
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --color-bg: var(--tws-green-900);
+    --color-bg-2: #173329;
+    --color-surface: #143027;
+    --color-text: var(--tws-paper);
+    --color-heading: var(--tws-paper);
+    --color-muted: #B9C2BA;
+    --color-link: var(--tws-lime);
+    --color-rule: #2E4A3F;
+    --color-field-border: #8FA197;
+    --color-focus: var(--tws-lime);
+    --color-primary: var(--tws-lime);
+    --color-on-primary: var(--tws-green);
+    --color-accent: #E88A70;
+    --color-success: var(--tws-green-300);
+    --color-warning: var(--tws-gold);
+    --color-error: #E88A70;
+    --color-info: var(--tws-paper);
+    --texture-grain: .13;
+    --texture-dots: .035;
+  }
+}
+:root[data-theme="dark"] {
+  --color-bg: var(--tws-green-900);
+  --color-bg-2: #173329;
+  --color-surface: #143027;
+  --color-text: var(--tws-paper);
+  --color-heading: var(--tws-paper);
+  --color-muted: #B9C2BA;
+  --color-link: var(--tws-lime);
+  --color-rule: #2E4A3F;
+  --color-field-border: #8FA197;
+  --color-focus: var(--tws-lime);
+  --color-primary: var(--tws-lime);
+  --color-on-primary: var(--tws-green);
+  --color-accent: #E88A70;
+  --color-success: var(--tws-green-300);
+  --color-warning: var(--tws-gold);
+  --color-error: #E88A70;
+  --color-info: var(--tws-paper);
+  --texture-grain: .13;
+  --texture-dots: .035;
+}

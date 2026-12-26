@@ -19,7 +19,7 @@ export function LoginForm() {
         <input name="password" type="password" autoComplete="current-password" required />
       </label>
       {state.error && <p className="form-status error" role="alert">{state.error}</p>}
-      <button className="button lime" type="submit" disabled={pending}>
+      <button className="tws-button" type="submit" disabled={pending}>
         {pending ? 'Signing in…' : 'Sign in'}
       </button>
     </form>

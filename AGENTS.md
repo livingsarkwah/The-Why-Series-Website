@@ -35,9 +35,18 @@ application; do not reintroduce their packages, routes, or build scripts.
 - Keep Supabase signed file URLs unoptimized with the existing
   `SignedPublicationImage` component; do not expose private storage objects.
 - Use the built-in Next.js image loader for local assets.
-- Approved logo files live in `public/brand-assets/`. Use them as supplied;
-  do not redraw, recolour or crop them. Emails load
-  `email-logo-horizontal-paper-on-green.png` from the public site URL.
+- Approved website logos live in `public/brand/logos/`. Use them as supplied; do
+  not redraw, recolour or crop them. Emails load
+  `public/brand-assets/email-logo-horizontal-paper-on-green.png` from the
+  public site URL, so keep that file.
+- Brand colours, type, spacing and base styles live in
+  `src/app/(frontend)/brand/` and are imported by `styles.css`. Use those
+  variables; do not add new colours or fonts. The site follows the visitor's
+  light or dark setting. Aesthetic, Onest and Amiri load through `next/font`
+  in `layout.tsx`.
+- Write headings in sentence case with no italic or coloured accent words, no
+  small capital labels above headings, and no section numbers. Corners are
+  square; group with space and rules instead of cards or shadows.
 - Keep route-specific behavior in the App Router and preserve the existing
   page UI unless the request calls for a change.
 

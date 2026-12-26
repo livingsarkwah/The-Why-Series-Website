@@ -32,7 +32,7 @@ export function ArchivePagination<T>({
 
   return (
     <nav className="archive-pagination" aria-label="Pagination">
-      <span className="pagination-count">{result.total} results</span>
+      <span className="meta">{result.total} results</span>
       <div className="pagination-links">
         {result.page === 1
           ? <span className="disabled" aria-disabled="true">Previous</span>
@@ -42,7 +42,6 @@ export function ArchivePagination<T>({
             href={href(page)}
             key={page}
             aria-current={page === result.page ? 'page' : undefined}
-            className={page === result.page ? 'current' : ''}
           >
             {page}
           </Link>

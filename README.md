@@ -38,6 +38,13 @@ Vercel detects the Next.js app and runs its production build. Set
 `NEXT_PUBLIC_SITE_URL` to the canonical public URL if you use a custom domain;
 otherwise Vercel's deployment URL is used for metadata.
 
+## Brand
+
+Logos, textures and the share image are in `public/brand/`. Colours, type and
+base styles are in `src/app/(frontend)/brand/`; page styles are in
+`src/app/(frontend)/styles.css`. Aesthetic is a commercial font: the licence
+must cover web use.
+
 ## Newsletter email
 
 Newsletter subscriptions and announcement delivery status are stored in the

@@ -2,7 +2,7 @@ import { ExploreArchive } from '@/components/ExploreArchive'
 import { QuestionForm } from '@/components/Forms'
 import { getCategories, getQuestionPage } from '@/lib/content'
 
-export const metadata = { title: 'Explore Questions — THE WHY SERIES', description: 'Browse approved questions about Islam by topic and curiosity.' }
+export const metadata = { title: 'Explore questions', description: 'Browse approved questions about Islam by topic and curiosity.' }
 export const dynamic = 'force-dynamic'
 
 export default async function ExplorePage({
@@ -21,16 +21,18 @@ export default async function ExplorePage({
   ])
   return (
     <main>
-      <section className="page-intro explore-intro">
-        <p className="eyebrow">Explore / Question archive</p>
-        <h1>Questions are<br /><em>where we begin.</em></h1>
-        <p>Browse the questions shaping our editorial work. Some lead to finished publications; others are still being researched.</p>
-        <div className="intro-count"><strong>{result.total}</strong><span>approved questions<br />and growing</span></div>
+      <section className="page-intro wrap">
+        <h1>Questions are where we begin</h1>
+        <p className="tws-lead">Browse the questions shaping our editorial work. Some lead to finished publications; others are still being researched.</p>
+        <p className="meta">{result.total} approved {result.total === 1 ? 'question' : 'questions'}{categorySlug || query ? ' match your filters' : ' so far'}</p>
       </section>
-      <section className="archive-section"><ExploreArchive categories={categories} result={result} categorySlug={categorySlug} query={query} /></section>
-      <section id="ask" className="ask-section">
-        <div className="ask-heading"><p className="eyebrow light">Ask privately</p><h2>What do you<br /><em>want to understand?</em></h2><p>Every submission is reviewed by the editorial team. It never becomes public automatically.</p></div>
-        <QuestionForm />
+      <section className="archive wrap"><ExploreArchive categories={categories} result={result} categorySlug={categorySlug} query={query} /></section>
+      <section id="ask" className="split">
+        <div className="tws-inverse tws-textured stack">
+          <h2>What do you want to understand?</h2>
+          <p>Every submission is reviewed by the editorial team. It never becomes public automatically.</p>
+        </div>
+        <div className="split-form"><QuestionForm /></div>
       </section>
     </main>
   )
