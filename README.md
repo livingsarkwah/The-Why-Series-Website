@@ -83,6 +83,21 @@ The two email headlines are pictures (`email-welcome.png` and
 load the Aesthetic font. If you change a headline, replace its picture and the
 matching text in `src/lib/email-templates.ts`.
 
+## Launch mode
+
+Until `NEXT_PUBLIC_LAUNCH_AT` (default `2027-01-01T14:00:00Z`) the home page
+shows a countdown and every public publication route, list and download behaves
+as if nothing is published. The switch happens on its own, using server time.
+From then on a publication appears once its publication date (UTC) arrives.
+Next.js fixes `NEXT_PUBLIC_` values at build time, so changing the launch
+moment needs a redeploy; reaching it does not.
+
+In development, add `?launch=pre` or `?launch=live` to a public page to force a
+mode. Links do not carry the parameter, so add it to each address. Production
+ignores it.
+
+To remove launch mode, search the project for `LAUNCH MODE`.
+
 ## Main routes
 
 - `/` — home page

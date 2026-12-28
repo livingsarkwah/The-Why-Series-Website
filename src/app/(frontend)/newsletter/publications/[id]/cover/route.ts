@@ -1,20 +1,23 @@
+import { launchOverride, publicationsDueBy } from '@/lib/launch' // LAUNCH MODE
 import { createPublicSupabaseClient } from '@/lib/supabase/server'
 
 const publicationIdPattern = /^[\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12}$/i
 const imageContentTypes = new Set(['image/jpeg', 'image/png', 'image/webp'])
 
-export async function GET(_request: Request, { params }: { params: Promise<{ id: string }> }) {
+export async function GET(request: Request, { params }: { params: Promise<{ id: string }> }) {
   const { id } = await params
   if (!publicationIdPattern.test(id)) {
     return new Response('This publication cover is not available.', { status: 404 })
   }
 
+  const launch = launchOverride(new URL(request.url).searchParams.get('launch')) // LAUNCH MODE
   const supabase = createPublicSupabaseClient()
   const { data: publication, error } = await supabase
     .from('publications')
     .select('cover_path')
     .eq('id', id)
     .eq('status', 'published')
+    .lte('publication_date', publicationsDueBy(launch)) // LAUNCH MODE
     .maybeSingle()
 
   if (error) {

@@ -1,4 +1,5 @@
 import { cache } from 'react'
+import { publicationsDueBy, type LaunchOverride } from '@/lib/launch' // LAUNCH MODE
 import { createPublicSupabaseClient } from '@/lib/supabase/server'
 import type {
   Category,
@@ -137,7 +138,7 @@ export function getCategories(): Promise<Category[]> {
   return withContentFallback('categories', loadCategories, [])
 }
 
-async function loadFeaturedQuestion(): Promise<Question | null> {
+async function loadFeaturedQuestion(launch?: LaunchOverride): Promise<Question | null> {
   const supabase = createPublicSupabaseClient()
   const { data, error } = await supabase
     .from('questions')
@@ -160,6 +161,7 @@ async function loadFeaturedQuestion(): Promise<Question | null> {
           .select('title,slug,description')
           .eq('id', question.related_publication_id)
           .eq('status', 'published')
+          .lte('publication_date', publicationsDueBy(launch)) // LAUNCH MODE
           .maybeSingle()
       : Promise.resolve({ data: null, error: null }),
   ])
@@ -172,18 +174,20 @@ async function loadFeaturedQuestion(): Promise<Question | null> {
   }
 }
 
-export function getFeaturedQuestion(): Promise<Question | null> {
-  return withContentFallback('featured question', loadFeaturedQuestion, null)
+export function getFeaturedQuestion(launch?: LaunchOverride): Promise<Question | null> {
+  return withContentFallback('featured question', () => loadFeaturedQuestion(launch), null)
 }
 
 async function loadQuestionPage({
   page = 1,
   categorySlug,
   query,
+  launch,
 }: {
   page?: number
   categorySlug?: string
   query?: string
+  launch?: LaunchOverride
 } = {}): Promise<PageResult<Question>> {
   const supabase = createPublicSupabaseClient()
   const safePage = Math.max(1, Math.floor(page))
@@ -226,6 +230,7 @@ async function loadQuestionPage({
           .select('id,title,slug,description')
           .in('id', publicationIds)
           .eq('status', 'published')
+          .lte('publication_date', publicationsDueBy(launch)) // LAUNCH MODE
       : Promise.resolve({ data: [], error: null }),
   ])
   assertNoError(publicationsResult.error)
@@ -236,7 +241,7 @@ async function loadQuestionPage({
   const total = count ?? 0
   const totalPages = Math.ceil(total / pageSize)
   if (safePage > Math.max(1, totalPages)) {
-    return loadQuestionPage({ page: Math.max(1, totalPages), categorySlug, query })
+    return loadQuestionPage({ page: Math.max(1, totalPages), categorySlug, query, launch })
   }
 
   return {
@@ -258,6 +263,7 @@ export function getQuestionPage(options: {
   page?: number
   categorySlug?: string
   query?: string
+  launch?: LaunchOverride
 } = {}): Promise<PageResult<Question>> {
   const page = Math.max(1, Math.floor(options.page ?? 1))
   return withContentFallback('questions', () => loadQuestionPage(options), {
@@ -269,7 +275,7 @@ export function getQuestionPage(options: {
   })
 }
 
-async function loadQuestion(slug: string): Promise<Question | null> {
+async function loadQuestion(slug: string, launch?: LaunchOverride): Promise<Question | null> {
   const supabase = createPublicSupabaseClient()
   const { data, error } = await supabase
     .from('questions')
@@ -289,6 +295,7 @@ async function loadQuestion(slug: string): Promise<Question | null> {
           .select('title,slug,description')
           .eq('id', data.related_publication_id)
           .eq('status', 'published')
+          .lte('publication_date', publicationsDueBy(launch)) // LAUNCH MODE
           .maybeSingle()
       : Promise.resolve({ data: null, error: null }),
   ])
@@ -301,8 +308,8 @@ async function loadQuestion(slug: string): Promise<Question | null> {
   }
 }
 
-export const getQuestion = cache((slug: string): Promise<Question | null> =>
-  withContentFallback(`question "${slug}"`, () => loadQuestion(slug), null),
+export const getQuestion = cache((slug: string, launch?: LaunchOverride): Promise<Question | null> =>
+  withContentFallback(`question "${slug}"`, () => loadQuestion(slug, launch), null),
 )
 
 async function loadRelatedQuestions(categoryId: string | null, excludedId: string) {
@@ -338,12 +345,13 @@ export function getRelatedQuestions(categoryId: string | null, excludedId: strin
   )
 }
 
-async function loadFeaturedPublication(): Promise<Publication | null> {
+async function loadFeaturedPublication(launch?: LaunchOverride): Promise<Publication | null> {
   const supabase = createPublicSupabaseClient()
   const { data, error } = await supabase
     .from('publications')
     .select(publicationColumns)
     .eq('status', 'published')
+    .lte('publication_date', publicationsDueBy(launch)) // LAUNCH MODE
     .order('featured', { ascending: false })
     .order('publication_date', { ascending: false })
     .limit(1)
@@ -353,27 +361,28 @@ async function loadFeaturedPublication(): Promise<Publication | null> {
   return (await addPublicationUrls([row]))[0] ?? null
 }
 
-export function getFeaturedPublication(): Promise<Publication | null> {
-  return withContentFallback('featured publication', loadFeaturedPublication, null)
+export function getFeaturedPublication(launch?: LaunchOverride): Promise<Publication | null> {
+  return withContentFallback('featured publication', () => loadFeaturedPublication(launch), null)
 }
 
-async function loadRecentPublications(limit = 3): Promise<Publication[]> {
+async function loadRecentPublications(limit = 3, launch?: LaunchOverride): Promise<Publication[]> {
   const safeLimit = Math.min(12, Math.max(1, Math.floor(limit)))
   const supabase = createPublicSupabaseClient()
   const { data, error } = await supabase
     .from('publications')
     .select(publicationColumns)
     .eq('status', 'published')
+    .lte('publication_date', publicationsDueBy(launch)) // LAUNCH MODE
     .order('publication_date', { ascending: false })
     .limit(safeLimit)
   assertNoError(error)
   return addPublicationUrls(data ?? [])
 }
 
-export function getRecentPublications(limit = 3): Promise<Publication[]> {
+export function getRecentPublications(limit = 3, launch?: LaunchOverride): Promise<Publication[]> {
   return withContentFallback(
     'recent publications',
-    () => loadRecentPublications(limit),
+    () => loadRecentPublications(limit, launch),
     [],
   )
 }
@@ -382,10 +391,12 @@ async function loadPublicationPage({
   page = 1,
   categorySlug,
   query,
+  launch,
 }: {
   page?: number
   categorySlug?: string
   query?: string
+  launch?: LaunchOverride
 } = {}): Promise<PageResult<Publication>> {
   const supabase = createPublicSupabaseClient()
   const safePage = Math.max(1, Math.floor(page))
@@ -395,6 +406,7 @@ async function loadPublicationPage({
     .from('publications')
     .select(publicationColumns, { count: 'exact' })
     .eq('status', 'published')
+    .lte('publication_date', publicationsDueBy(launch)) // LAUNCH MODE
     .order('featured', { ascending: false })
     .order('publication_date', { ascending: false })
 
@@ -421,7 +433,7 @@ async function loadPublicationPage({
   const total = count ?? 0
   const totalPages = Math.ceil(total / pageSize)
   if (safePage > Math.max(1, totalPages)) {
-    return loadPublicationPage({ page: Math.max(1, totalPages), categorySlug, query })
+    return loadPublicationPage({ page: Math.max(1, totalPages), categorySlug, query, launch })
   }
 
   return {
@@ -437,6 +449,7 @@ export function getPublicationPage(options: {
   page?: number
   categorySlug?: string
   query?: string
+  launch?: LaunchOverride
 } = {}): Promise<PageResult<Publication>> {
   const page = Math.max(1, Math.floor(options.page ?? 1))
   return withContentFallback('publications', () => loadPublicationPage(options), {
@@ -448,13 +461,14 @@ export function getPublicationPage(options: {
   })
 }
 
-async function loadPublication(slug: string): Promise<Publication | null> {
+async function loadPublication(slug: string, launch?: LaunchOverride): Promise<Publication | null> {
   const supabase = createPublicSupabaseClient()
   const { data, error } = await supabase
     .from('publications')
     .select(publicationColumns)
     .eq('slug', slug)
     .eq('status', 'published')
+    .lte('publication_date', publicationsDueBy(launch)) // LAUNCH MODE
     .maybeSingle()
   assertNoError(error)
   if (!data) return null
@@ -484,6 +498,7 @@ async function loadPublication(slug: string): Promise<Publication | null> {
       .select('id,title,slug,description,issue_number,publication_date,reading_time,cover_path')
       .in('id', relatedIds)
       .eq('status', 'published')
+      .lte('publication_date', publicationsDueBy(launch)) // LAUNCH MODE
     assertNoError(relatedError)
 
     const coverUrls = await getSignedStorageUrls(
@@ -510,6 +525,6 @@ async function loadPublication(slug: string): Promise<Publication | null> {
   }
 }
 
-export const getPublication = cache((slug: string): Promise<Publication | null> =>
-  withContentFallback(`publication "${slug}"`, () => loadPublication(slug), null),
+export const getPublication = cache((slug: string, launch?: LaunchOverride): Promise<Publication | null> =>
+  withContentFallback(`publication "${slug}"`, () => loadPublication(slug, launch), null),
 )

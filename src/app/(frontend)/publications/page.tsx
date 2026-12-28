@@ -2,6 +2,7 @@ import { PageOpening, PageTransition } from '@/components/Editorial'
 import { pictures } from '@/lib/pictures'
 import { PublicationsArchive } from '@/components/PublicationsArchive'
 import { getCategories, getPublicationPage } from '@/lib/content'
+import { launchOverride } from '@/lib/launch' // LAUNCH MODE
 
 export const metadata = { title: 'Publications', description: 'Read completed and reviewed digital publications from THE WHY SERIES.' }
 export const dynamic = 'force-dynamic'
@@ -9,7 +10,7 @@ export const dynamic = 'force-dynamic'
 export default async function PublicationsPage({
   searchParams,
 }: {
-  searchParams: Promise<{ page?: string; category?: string; q?: string }>
+  searchParams: Promise<{ page?: string; category?: string; q?: string; launch?: string }>
 }) {
   const params = await searchParams
   const pageNumber = Number.parseInt(params.page ?? '1', 10)
@@ -18,7 +19,7 @@ export default async function PublicationsPage({
   const query = params.q?.trim() ?? ''
   const [categories, result] = await Promise.all([
     getCategories(),
-    getPublicationPage({ page, categorySlug, query }),
+    getPublicationPage({ page, categorySlug, query, launch: launchOverride(params.launch) /* LAUNCH MODE */ }),
   ])
   return (
     <PageTransition>

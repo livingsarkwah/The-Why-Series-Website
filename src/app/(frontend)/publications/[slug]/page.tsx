@@ -4,12 +4,13 @@ import { CoverTransition, PageTransition } from '@/components/Editorial'
 import { PublicationReader } from '@/components/PublicationReader'
 import { SignedPublicationImage } from '@/components/SignedPublicationImage'
 import { getPublication } from '@/lib/content'
+import { launchOverride } from '@/lib/launch' // LAUNCH MODE
 
 export const dynamic = 'force-dynamic'
 
-export async function generateMetadata({ params }: PageProps<'/publications/[slug]'>) {
+export async function generateMetadata({ params, searchParams }: PageProps<'/publications/[slug]'>) {
   const { slug } = await params
-  const publication = await getPublication(slug)
+  const publication = await getPublication(slug, launchOverride((await searchParams).launch)) // LAUNCH MODE
   if (!publication) return { title: 'Publication not found' }
 
   return {
@@ -25,9 +26,10 @@ export async function generateMetadata({ params }: PageProps<'/publications/[slu
 
 export default async function PublicationDetailPage({
   params,
+  searchParams,
 }: PageProps<'/publications/[slug]'>) {
   const { slug } = await params
-  const publication = await getPublication(slug)
+  const publication = await getPublication(slug, launchOverride((await searchParams).launch)) // LAUNCH MODE
   if (!publication) notFound()
 
   const category = publication.category?.name ?? ''

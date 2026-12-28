@@ -12,6 +12,8 @@ application; do not reintroduce their packages, routes, or build scripts.
 - `src/app/(frontend)/actions.ts` handles public submissions and newsletter
   actions; validate user input on the server and preserve structured form
   results.
+- `src/lib/launch.ts` decides launch mode and which publications are due (server
+  time only). Every public publication query must use `publicationsDueBy()`.
 - `/editor` requires an existing Supabase Auth account authorized by the
   project's `is_editor()` function. Do not add public editor signup.
 - `/admin` redirects to `/editor`.

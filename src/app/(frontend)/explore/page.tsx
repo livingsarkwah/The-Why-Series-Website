@@ -3,6 +3,7 @@ import { pictures } from '@/lib/pictures'
 import { ExploreArchive } from '@/components/ExploreArchive'
 import { QuestionForm } from '@/components/Forms'
 import { getCategories, getQuestionPage } from '@/lib/content'
+import { launchOverride } from '@/lib/launch' // LAUNCH MODE
 
 export const metadata = { title: 'Explore questions', description: 'Browse approved questions about Islam by topic and curiosity.' }
 export const dynamic = 'force-dynamic'
@@ -10,7 +11,7 @@ export const dynamic = 'force-dynamic'
 export default async function ExplorePage({
   searchParams,
 }: {
-  searchParams: Promise<{ page?: string; category?: string; q?: string }>
+  searchParams: Promise<{ page?: string; category?: string; q?: string; launch?: string }>
 }) {
   const params = await searchParams
   const pageNumber = Number.parseInt(params.page ?? '1', 10)
@@ -19,7 +20,7 @@ export default async function ExplorePage({
   const query = params.q?.trim() ?? ''
   const [categories, result] = await Promise.all([
     getCategories(),
-    getQuestionPage({ page, categorySlug, query }),
+    getQuestionPage({ page, categorySlug, query, launch: launchOverride(params.launch) /* LAUNCH MODE */ }),
   ])
   return (
     <PageTransition>

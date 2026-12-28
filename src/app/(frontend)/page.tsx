@@ -1,3 +1,4 @@
+import type { Metadata, ResolvingMetadata } from 'next'
 import Image from 'next/image'
 import Link from 'next/link'
 import { getCategories, getFeaturedPublication, getFeaturedQuestion, getRecentPublications } from '@/lib/content'
@@ -5,7 +6,9 @@ import { Arm } from '@/components/Arm'
 import { CategoryIndex } from '@/components/CategoryIndex'
 import { CoverTransition, InkText, Lines, PageTransition, Photo } from '@/components/Editorial'
 import { NewsletterForm } from '@/components/Forms'
+import { LaunchHero } from '@/components/LaunchHero' // LAUNCH MODE
 import { SignedPublicationImage } from '@/components/SignedPublicationImage'
+import { LAUNCH_AT, isLaunched, launchDescription, launchOverride } from '@/lib/launch' // LAUNCH MODE
 import { categoryPicture, pictures } from '@/lib/pictures'
 
 export const dynamic = 'force-dynamic'
@@ -17,12 +20,30 @@ const promises = [
   ['Where scholars differ, we say so', 'You get the main positions, not one chosen quietly.'],
 ] as const
 
-export default async function HomePage() {
+// LAUNCH MODE: the pre-launch description. Afterwards the layout's metadata applies.
+export async function generateMetadata(
+  { searchParams }: PageProps<'/'>,
+  parent: ResolvingMetadata,
+): Promise<Metadata> {
+  if (isLaunched(launchOverride((await searchParams).launch))) return {}
+  const { openGraph, twitter } = await parent
+  const title = 'THE WHY SERIES'
+  return {
+    description: launchDescription,
+    openGraph: { title, description: launchDescription, images: openGraph?.images },
+    twitter: { card: 'summary_large_image', title, description: launchDescription, images: twitter?.images },
+  }
+}
+
+export default async function HomePage({ searchParams }: PageProps<'/'>) {
+  // LAUNCH MODE: decided once, before the queries, so one page never mixes both modes
+  const launch = launchOverride((await searchParams).launch)
+  const launched = isLaunched(launch)
   const [categories, featuredQuestion, featuredPublication, recentPublications] = await Promise.all([
     getCategories(),
-    getFeaturedQuestion(),
-    getFeaturedPublication(),
-    getRecentPublications(3),
+    getFeaturedQuestion(launch),
+    getFeaturedPublication(launch),
+    getRecentPublications(3, launch),
   ])
   const readingRoomPublications = recentPublications.filter(
     (publication) => publication.id !== featuredPublication?.id,
@@ -31,6 +52,8 @@ export default async function HomePage() {
   return (
     <PageTransition>
     <main>
+      {/* LAUNCH MODE: after launch, keep only the normal hero */}
+      {!launched ? <LaunchHero serverNow={Date.now()} launchAt={LAUNCH_AT} /> : (
       <section className="hero tws-inverse tws-textured">
         <div className="wrap">
           <div className="hero-words">
@@ -48,6 +71,7 @@ export default async function HomePage() {
           <div className="hero-photo"><Image src={pictures.courtyard.src} alt={pictures.courtyard.alt} fill priority sizes="(max-width: 760px) 90vw, 50vw" /></div>
         </div>
       </section>
+      )}
 
       <section className="section">
         <div className="wrap">
@@ -85,7 +109,8 @@ export default async function HomePage() {
         </div>
       </section>
 
-      {featuredPublication && (
+      {/* LAUNCH MODE: `launched` */}
+      {launched && featuredPublication && (
         <section className="section section--tint latest-section">
           <div className="wrap latest">
             <Link href={`/publications/${featuredPublication.slug}`} className="issue" aria-label={`Open ${featuredPublication.title}`} data-reveal="">
@@ -105,7 +130,8 @@ export default async function HomePage() {
         </section>
       )}
 
-      {readingRoomPublications.length > 0 && (
+      {/* LAUNCH MODE: `launched` */}
+      {launched && readingRoomPublications.length > 0 && (
         <section className="section">
           <div className="wrap">
             <div className="section-heading">
@@ -141,7 +167,8 @@ export default async function HomePage() {
         </div>
       </section>
 
-      <section className="section section--tint">
+      {/* LAUNCH MODE: the id is the target of "Get notified" */}
+      <section id="newsletter" className="section section--tint">
         <div className="wrap newsletter">
           <div className="stack">
             <h2 data-reveal="">More good questions, straight to your inbox</h2>

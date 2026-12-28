@@ -3,12 +3,13 @@ import { notFound } from 'next/navigation'
 import { PageTransition, Photo } from '@/components/Editorial'
 import { categoryPicture } from '@/lib/pictures'
 import { getQuestion, getRelatedQuestions } from '@/lib/content'
+import { launchOverride } from '@/lib/launch' // LAUNCH MODE
 
 export const dynamic = 'force-dynamic'
 
-export default async function QuestionDetailPage({ params }: PageProps<'/explore/[slug]'>) {
+export default async function QuestionDetailPage({ params, searchParams }: PageProps<'/explore/[slug]'>) {
   const { slug } = await params
-  const question = await getQuestion(slug)
+  const question = await getQuestion(slug, launchOverride((await searchParams).launch)) // LAUNCH MODE
   if (!question) notFound()
   const [related] = await Promise.all([
     getRelatedQuestions(question.category_id, question.id),

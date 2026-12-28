@@ -1,17 +1,20 @@
 import { NextResponse } from 'next/server'
+import { launchOverride, publicationsDueBy } from '@/lib/launch' // LAUNCH MODE
 import { createPublicSupabaseClient } from '@/lib/supabase/server'
 
 export async function GET(
-  _request: Request,
+  request: Request,
   { params }: { params: Promise<{ slug: string }> },
 ) {
   const { slug } = await params
+  const launch = launchOverride(new URL(request.url).searchParams.get('launch')) // LAUNCH MODE
   const supabase = createPublicSupabaseClient()
   const { data: publication, error } = await supabase
     .from('publications')
     .select('pdf_path')
     .eq('slug', slug)
     .eq('status', 'published')
+    .lte('publication_date', publicationsDueBy(launch)) // LAUNCH MODE
     .maybeSingle()
 
   if (error) {
