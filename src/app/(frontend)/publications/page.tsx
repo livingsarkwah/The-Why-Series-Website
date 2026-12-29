@@ -27,7 +27,8 @@ export default async function PublicationsPage({
       <PageOpening
         lines={['Research made', 'for reading']}
         lead="Read each completed issue here in the browser, or download the designed PDF."
-        picture={pictures.binding}
+        picture={pictures.publications}
+        layout="panel"
       />
       <section className="archive wrap"><PublicationsArchive categories={categories} result={result} categorySlug={categorySlug} query={query} /></section>
     </main>

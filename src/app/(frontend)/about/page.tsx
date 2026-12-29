@@ -14,7 +14,7 @@ export default function AboutPage() {
     <PageTransition>
     <main>
       <section className="ask-band about-opening">
-        <Photo picture={pictures.manuscript} sizes="100vw" priority />
+        <Photo picture={pictures.about} sizes="(max-width: 760px) 200vw, 125vw" priority />
         <div className="ask-panel tws-inverse tws-textured">
           <h1><Lines lines={['Understanding begins', 'when we are willing', 'to ask']} /></h1>
         </div>

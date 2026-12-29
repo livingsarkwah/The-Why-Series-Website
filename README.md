@@ -45,8 +45,10 @@ base styles are in `src/app/(frontend)/brand/`; page styles are in
 `src/app/(frontend)/styles.css`. Aesthetic is a commercial font: the licence
 must cover web use.
 
-Site pictures are listed in `src/lib/pictures.ts`. To replace a placeholder, swap
-the file in `public/images/` and update its description there. Pictures in
+Site pictures are listed in `src/lib/pictures.ts` with their descriptions, crop
+positions and optional credits. Page openings are in `public/images/pages/` and
+category pictures in `public/images/categories/`. To replace one, swap the file
+and update its entry. Pictures in
 `public/images/collection/` are public-domain (CC0) works from the Cleveland
 Museum of Art. Page layouts and motion are in `editorial.css`.
 

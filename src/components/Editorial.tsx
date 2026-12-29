@@ -36,7 +36,7 @@ export function InkText({ text, className = '' }: { text: string; className?: st
   )
 }
 
-export type Picture = { src: string; alt: string; position?: string; credit?: string }
+export type Picture = { src: string; alt: string; position?: string; mobilePosition?: string; logo?: boolean; credit?: string }
 
 /** A graded photograph that wipes open and drifts slightly inside its frame. */
 export function Photo({
@@ -53,35 +53,42 @@ export function Photo({
   caption?: boolean
 }) {
   return (
-    <figure className={`photo ${className}`}>
+    <figure className={`photo ${picture.logo ? 'photo--logo ' : ''}${className}`}>
       <div className="tws-photo" data-reveal="" data-progress="">
-        <Image src={picture.src} alt={picture.alt} fill sizes={sizes} priority={priority} style={{ objectPosition: picture.position }} />
+        <Image src={picture.src} alt={picture.alt} fill sizes={sizes} priority={priority} style={{ '--position': picture.position, '--position-mobile': picture.mobilePosition } as CSSProperties} />
       </div>
       {caption && picture.credit && <figcaption>{picture.credit}</figcaption>}
     </figure>
   )
 }
 
-/** Opening spread for the inner pages: words on the left, a tall picture on the right. */
+/**
+ * Opening spread for the inner pages.
+ * - `split`: words on the left, a tall picture on the right.
+ * - `cover`: the picture fills the opening behind the words; on phones it sits above them.
+ * - `panel`: the picture fills the opening, with the words on a green panel over its lower part.
+ */
 export function PageOpening({
   lines,
   lead,
   meta,
   picture,
+  layout = 'split',
 }: {
   lines: readonly string[]
   lead: ReactNode
   meta?: ReactNode
   picture: Picture
+  layout?: 'split' | 'cover' | 'panel'
 }) {
   return (
-    <section className="opening">
-      <div className="opening-words">
+    <section className={`opening opening--${layout}`}>
+      <div className={`opening-words${layout === 'panel' ? ' tws-inverse' : ''}`}>
         <h1><Lines lines={lines} /></h1>
         <p className="tws-lead rise">{lead}</p>
         {meta && <p className="meta rise">{meta}</p>}
       </div>
-      <Photo picture={picture} sizes="(max-width: 760px) 100vw, 45vw" priority />
+      <Photo picture={picture} sizes={layout === 'split' ? '(max-width: 760px) 100vw, 45vw' : '115vw'} priority />
     </section>
   )
 }

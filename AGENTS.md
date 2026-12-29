@@ -53,8 +53,10 @@ application; do not reintroduce their packages, routes, or build scripts.
   scroll reveals and page transitions. Layouts and motion live in
   `editorial.css`, `Editorial.tsx` and `Motion.tsx`. Content must stay visible
   without JavaScript and with reduced motion.
-- Site pictures are registered in `src/lib/pictures.ts` with alt text and
-  credits. Three are temporary placeholders, marked there.
+- Site pictures are registered in `src/lib/pictures.ts` with alt text, crop
+  positions and credits. Page openings live in `public/images/pages/` and
+  category pictures in `public/images/categories/`. Three older pictures are
+  temporary placeholders, marked there.
 - Keep route-specific behavior in the App Router and preserve the existing
   page UI unless the request calls for a change.
 

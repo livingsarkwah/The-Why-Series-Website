@@ -12,7 +12,7 @@ export default function ContactPage() {
       <PageOpening
         lines={['Let\u2019s continue', 'the conversation']}
         lead="For editorial enquiries, publication access, collaboration ideas or general messages, write to the team here."
-        picture={pictures.spandrel}
+        picture={pictures.contact}
       />
       <section className="split">
         <div className="tws-inverse tws-textured stack">

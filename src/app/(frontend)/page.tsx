@@ -77,7 +77,7 @@ export default async function HomePage({ searchParams }: PageProps<'/'>) {
         <div className="wrap">
           <InkText className="statement" text="We begin with sincere questions, follow the research carefully, and publish what has been reviewed." />
           <div className="stand">
-            <Photo picture={pictures.tiles} sizes="(max-width: 760px) 100vw, 40vw" />
+            <Photo picture={pictures.bookLogo} sizes="(max-width: 760px) 100vw, 40vw" />
             <div>
               <h2>What we stand for</h2>
               <ul className="ruled-list">

@@ -29,7 +29,8 @@ export default async function ExplorePage({
         lines={['Questions are', 'where we begin']}
         lead="Browse the questions shaping our editorial work. Some lead to finished publications; others are still being researched."
         meta={<>{result.total} approved {result.total === 1 ? 'question' : 'questions'}{categorySlug || query ? ' match your filters' : ' so far'}</>}
-        picture={pictures.rug}
+        picture={pictures.explore}
+        layout="cover"
       />
       <section className="archive wrap"><ExploreArchive categories={categories} result={result} categorySlug={categorySlug} query={query} /></section>
       <section id="ask" className="split">
